@@ -19,8 +19,9 @@
  *     getrennt" meldet (wie tools/rueckstand.js) - zaehlt die Nacht als null;
  *   - Wanduhr: zaehlt die Nacht voll.
  * Die wahre Restzeit liegt dazwischen; checkin nennt beide.
- * Grenze: eine tote Bruecke bei ausgeschaltetem Rechner schreibt kein
- * "getrennt" - solche Zeit zaehlt auch auf der Online-Uhr mit.
+ * Eine tote Bruecke bei ausgeschaltetem Rechner schreibt kein "getrennt";
+ * seit 24.11.2026 gilt dann ihr Neustart (Zeile "Master-Riegel") als Beleg,
+ * und die Zeit ab der letzten Logzeile davor zaehlt als offline.
  *
  * WAS DIE ZAHL IST
  *
@@ -43,6 +44,7 @@ import path from "node:path";
 export function offlineFenster(logText) {
   const fenster = [];
   let offen = null;
+  let zuletzt = null; // Zeitstempel der letzten Logzeile - letztes Lebenszeichen
   for (const zeile of String(logText || "").split("\n")) {
     const tab = zeile.indexOf("\t");
     if (tab < 0) continue;
@@ -50,6 +52,14 @@ export function offlineFenster(logText) {
     if (!Number.isFinite(t)) continue;
     if (/Spielverbindung getrennt/.test(zeile)) { if (offen === null) offen = t; }
     else if (/Spiel verbunden/.test(zeile) && offen !== null) { fenster.push([offen, t]); offen = null; }
+    // Brueckenstart ohne vorheriges "getrennt" (24.11.2026): Rechner aus,
+    // Bruecke mitgestorben, nichts geloggt. Offline ab dem letzten
+    // Lebenszeichen bis zum naechsten "Spiel verbunden". Bei einem gewollten
+    // Brueckenneustart zaehlt die stille Zeit davor (hoechstens etwa eine
+    // Stunde bis zur letzten hourly-Sicherung) ebenfalls als offline - das
+    // verschiebt die Schaetzung nach spaet, nie nach frueh.
+    else if (/Master-Riegel/.test(zeile) && offen === null && zuletzt !== null) offen = zuletzt;
+    zuletzt = t;
   }
   if (offen !== null) fenster.push([offen, Infinity]);
   return fenster;

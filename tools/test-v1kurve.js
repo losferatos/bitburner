@@ -40,6 +40,26 @@ pruefe("Online 3h-4h (ganz offline) = 0", V.onlineStunden(T0 + 3 * H, T0 + 4 * H
 const offenBleibt = V.offlineFenster(iso(T0 + 2 * H) + "\tinfo\tSpielverbindung getrennt");
 pruefe("offenes Fenster zaehlt bis jetzt", V.onlineStunden(T0, T0 + 5 * H, offenBleibt) === 2);
 
+// Rechner aus, Bruecke mitgestorben (24.11.2026): kein "getrennt", nur ein
+// Neustart. Offline ab der letzten Logzeile bis "Spiel verbunden".
+const totLog = [
+  iso(T0 + 1 * H) + "\tinfo\tSicherung hourly gruen: x",
+  iso(T0 + 6 * H) + "\tinfo\tMaster-Riegel gegen git ls-tree master -- src/ (187 Dateien)",
+  iso(T0 + 6 * H + 1000) + "\tinfo\tSpiel verbunden - Verifikation laeuft",
+].join("\n");
+const ft = V.offlineFenster(totLog);
+pruefe("tote Bruecke: Fenster 1h-6h", ft.length === 1 && ft[0][0] === T0 + 1 * H && ft[0][1] === T0 + 6 * H + 1000, JSON.stringify(ft));
+// Neustart waehrend schon getrennt: kein zweites Fenster, Beginn bleibt "getrennt".
+const getrenntDannNeustart = [
+  iso(T0 + 2 * H) + "\twarn\tSpielverbindung getrennt - warte",
+  iso(T0 + 3 * H) + "\tinfo\tMaster-Riegel gegen git",
+  iso(T0 + 4 * H) + "\tinfo\tSpiel verbunden",
+].join("\n");
+const fg = V.offlineFenster(getrenntDannNeustart);
+pruefe("getrennt + Neustart: ein Fenster 2h-4h", fg.length === 1 && fg[0][0] === T0 + 2 * H && fg[0][1] === T0 + 4 * H, JSON.stringify(fg));
+// Allererster Start ohne Vorgeschichte: kein Fenster.
+pruefe("erster Start: kein Fenster", V.offlineFenster(iso(T0) + "\tinfo\tMaster-Riegel x\n" + iso(T0 + 1000) + "\tinfo\tSpiel verbunden").length === 0);
+
 // Hoechststand monoton trotz Einbau-Einbruch.
 const pkt = V.kurvenPunkte([
   { ts: T0 + 1 * H, level: 160 }, { ts: T0 + 2 * H, level: 360 },

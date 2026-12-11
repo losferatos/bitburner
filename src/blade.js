@@ -2083,6 +2083,10 @@ export async function main(ns) {
   let kostenStand = 0;
   let kosten = new Map();
   let kostenSchnitt = null;
+  // Ausdauer-Regeneration je Minute waehrend der Arbeit, gemessen in
+  // kostenAktualisieren(); null = unbekannt oder nicht bindend.
+  let regenR = null;
+  let regenMax = NaN;   // maxStamina zum Zeitpunkt der Messung
   const kostenAktualisieren = () => {
     // Alle fuenf Minuten reicht: Die Werte aendern sich mit dem Aktionslevel,
     // und das steigt mit jedem zehnten Erfolg.
@@ -2117,6 +2121,53 @@ export async function main(ns) {
       const werte = [...fertig.values()];
       kostenSchnitt = werte.length
         ? werte.reduce((n, v) => n + v, 0) / werte.length : null;
+      // REGENERATION AUS DEN KAMMERPHASEN (11.12.2026), fuer den
+      // Arbeitsanteil in beste(). Rechnung wie src/bbspann.js (dort geeicht:
+      // Formel und Kammerphasen stimmen auf 1,35 ueberein): juengste Phasen
+      // zuerst, bis 20 Minuten, Phasen unter 0,5 min verworfen, je Abschluss
+      // die Kammerzulage (1 % maxStamina) abgezogen. NUR Phasen der letzten
+      // zwei Stunden - aeltere stammen aus einer Lage mit anderer Agilitaet
+      // und wuerden den Ausdauerdruck falsch ansetzen. Ohne jede Messung
+      // seit dem Skriptstart bleibt regenR null und beste() rechnet wie
+      // bisher mit Arbeitsanteil 1.
+      //
+      // Nur Phasen mit Grund "Ausdauer", die nicht an maxStamina anstossen
+      // (Skeptiker 11.12., Befund 2): Eine HP-Kammer laeuft lange weiter,
+      // waehrend die Ausdauer schon voll ist - 30 min mit +15 haetten R auf
+      // 0,2 statt 1,4 gedrueckt, und der Anteil haette sich zur verworfenen
+      // Wahl "Rang je Ausdauerpunkt" verengt.
+      let rZeit = 0, rGewinn = 0, rAbschl = 0;
+      const rAb = Date.now() - 2 * 3600000;
+      let maxJetzt = NaN;
+      try { maxJetzt = ns.bladeburner.getStamina()[1]; } catch { maxJetzt = NaN; }
+      for (let i = zeilen.length - 1; i >= 0 && rZeit < 20; i--) {
+        let d;
+        try { d = JSON.parse(zeilen[i]); } catch { continue; }
+        if (!(d.bis >= rAb)) break;
+        if (d.aktion !== "General/Hyperbolic Regeneration Chamber") continue;
+        if (!String(d.grund || "").includes("Ausdauer")) continue;
+        if (!Number.isFinite(d.ausdauerVon) || !Number.isFinite(d.ausdauerBis)) continue;
+        if (!(maxJetzt > 0) || d.ausdauerBis >= 0.9 * maxJetzt) continue;
+        const dt = (d.bis - d.von) / 60000;
+        if (!(dt >= 0.5)) continue;
+        rZeit += dt; rGewinn += d.ausdauerBis - d.ausdauerVon;
+        rAbschl += Math.floor(dt + 0.001);
+      }
+      const zulage = maxJetzt > 0 ? maxJetzt * 0.01 : 0;
+      const rNeu = rZeit >= 5 ? (rGewinn - rAbschl * zulage) / rZeit : null;
+      // DIE MESSUNG BLEIBT STEHEN (Skeptiker 11.12., Befund 1). Faehrt der
+      // Bot nach der Umstellung Raid mit Diplomacy-Pausen, braucht er die
+      // Kammer kaum noch - ohne neue Phase fiele R nach zwei Stunden weg,
+      // der Anteil wieder auf 1, und Tracking gewaenne erneut: ein Pendel
+      // mit 2-h-Periode. Also gilt der letzte Messwert weiter, bis eine
+      // neue Messung ihn ersetzt. Verworfen wird er nur, wenn maxStamina
+      // unter 80 % des Messstands faellt (Augmentierungs-Einbau setzt die
+      // Agilitaet zurueck); ein Knotenwechsel startet das Skript ohnehin neu.
+      if (Number.isFinite(rNeu) && rNeu > 0) {
+        regenR = rNeu; regenMax = maxJetzt;
+      } else if (regenR !== null && !(maxJetzt >= 0.8 * regenMax)) {
+        regenR = null; regenMax = NaN;
+      }
     } catch (e) { /* Protokoll fehlt: dann eben nach Zeit */ }
   };
 
@@ -3702,6 +3753,9 @@ export async function main(ns) {
         const rang = RANG_JE_ERFOLG[name] * Math.pow(fac, Math.max(0, stufe - 1));
         let dauer = 0;
         try { dauer = ns.bladeburner.getActionTime(typ, name); } catch {}
+        // Nackte Aktionsdauer, vor den Chaos-/Bevoelkerungszuschlaegen -
+        // der Ausdauerverbrauch je Minute haengt nur an ihr.
+        const dauerRoh = dauer;
         // DIE CHAOS-FOLGEKOSTEN GEHOEREN IN DIE DAUER (28.08.2026, 03:42).
         //
         // Drei Aktionen veraendern das Chaos ihrer Stadt
@@ -3863,6 +3917,12 @@ export async function main(ns) {
         // Zuschlag auf eine 30-Sekunden-Aktion - eine Sperre ohne Grundlage.
         // Steht als entschieden in `nodes/BAUSTELLEN.md`, Abschnitt
         // ENTSCHIEDEN: Aenderung nur mit neuer Messung oder neuer Fundstelle.
+        // Dauer inklusive der Diplomacy-Zeit, die der Chaos-Zuschlag
+        // anrechnet - in der wird keine Ausdauer verbraucht, die
+        // Regeneration laeuft aber weiter. Gehoert deshalb in den Nenner
+        // des Ausdauerverbrauchs je Minute (Skeptiker 11.12., Befund 4).
+        // Der Bevoelkerungszuschlag darunter ist keine gelaufene Zeit.
+        const dauerMitChaos = dauer;
         const POP_JE_ERFOLG = { "Raid": 0.01, "Stealth Retirement Operation": 0.005,
           "Sting Operation": 0.001 };
         const POP_HORIZONT_MS = 3600000;
@@ -3956,6 +4016,45 @@ export async function main(ns) {
         if (laufend && laufend.name === name && rang && dauer) {
           ertrag = ertrag * dauer / Math.max(dauer - laufend.e, 1000);
         }
+        // ARBEITSANTEIL, WENN DIE AUSDAUER BINDET (11.12.2026).
+        //
+        // Befund BN10.3: "Vertrag (Ertrag 2,99 vor Operation Raid 2,70)",
+        // stundenlang. Tracking verbraucht 4,4 Ausdauer je Minute, Raid 1,8,
+        // die Regeneration lag bei 1,39 - gemessen (data/aktionen.txt) lief
+        // Tracking 57 s, dann 102 s Kammer: Arbeitsanteil 36 %, Raid ~80 %.
+        // Rang je AKTIONSminute verschweigt die Ruhe, die eine Aktion nach
+        // sich zieht. Gerechnet wird jetzt Rang je ZYKLUSminute:
+        //   Anteil = min(1, (R + Z) / (V + Z))
+        // V Verbrauch je Minute = 0,285 * (d^0,28 + d/650) je Lauf
+        // (Bladeburner.ts:913-921, Constants 5/15/16), Z Kammerzulage
+        // (1 % maxStamina je Abschluss), R gemessen (regenR). Formel wie
+        // src/bbspann.js `arbeitsanteil`, dort gegen die Kammerphasen
+        // geeicht.
+        //
+        // Das ist NICHT die am 26.08. zurueckgenommene Auswahl nach Rang je
+        // Ausdauerpunkt: Bindet die Ausdauer nicht (V <= R), ist der Anteil
+        // 1 und alles bleibt beim Rang je Minute. Und der Einwand bei der
+        // Diplomacy-Messung weiter unten ("Ersatzregeneration 2,3/min,
+        // zwanzigfach ueberschaetzt") trifft hier nicht: ohne frische
+        // Kammerphase gibt es kein R und damit Anteil 1, das alte Verhalten.
+        const DIFF_BASIS = {
+          "Tracking": [125, 1.02], "Bounty Hunter": [250, 1.04],
+          "Retirement": [200, 1.03], "Investigation": [400, 1.03],
+          "Undercover Operation": [500, 1.04], "Sting Operation": [650, 1.04],
+          "Raid": [800, 1.045], "Stealth Retirement Operation": [1000, 1.05],
+          "Assassination": [1500, 1.06],
+        };
+        let anteil = 1;
+        const db = DIFF_BASIS[name];
+        if (db && Number.isFinite(regenR) && regenR > 0 && dauerRoh > 0) {
+          const diff = db[0] * Math.pow(db[1], Math.max(0, stufe - 1));
+          const zeitMin = Math.max(dauerRoh, dauerMitChaos || 0) / 60000;
+          const ausJeMin = 0.285 * (Math.pow(diff, 0.28) + diff / 650) / zeitMin;
+          let z = 0;
+          try { z = ns.bladeburner.getStamina()[1] * 0.01; } catch { z = 0; }
+          anteil = Math.min(1, (regenR + z) / (ausJeMin + z));
+        }
+        if (ertrag > 0) ertrag *= anteil;
         // proMinute wird MITGEFUEHRT, auch wenn nach Ausdauer ausgewaehlt
         // wird: Der Vergleich mit General-Aktionen (Field Analysis, Training)
         // geht nur ueber die Zeit, denn die kosten gar keine Ausdauer. Ohne
@@ -3978,7 +4077,7 @@ export async function main(ns) {
         // (Assassination bei schwacher Chance) waere sonst eine falsche
         // Hoffnung (Skeptiker 05.11., Befund 2).
         if (hoffnung && rang && dauer && ertrag > 0 && s.max - s.min > SPANNE_ZU_BREIT) {
-          const hoch = (rang * s.max - verlust * (1 - s.max)) / (dauer / 60000);
+          const hoch = anteil * (rang * s.max - verlust * (1 - s.max)) / (dauer / 60000);
           if (hoch > hoffnung.ertrag) {
             hoffnung.ertrag = hoch; hoffnung.name = name; hoffnung.typ = typ;
             hoffnung.min = s.min; hoffnung.max = s.max;

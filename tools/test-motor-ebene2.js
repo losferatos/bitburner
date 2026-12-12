@@ -432,6 +432,10 @@ console.log("-- die Werkzeugliste folgt den Dateien JE RUNDE (10.09.2026) --");
   let m;
   m = neuerMock({
     ...grundzustand({
+      // Frischer Knoten (12.12.2026): die Startlage endet sonst 60 min nach
+      // dem Knotenwechsel (lib/reg.js determinePhase), und nodeReset 1000
+      // laege Jahrzehnte zurueck.
+      nodeReset: Date.now(),
       // home wird knapp ueber der Kaltstart-Grenze gehalten (64 GB ist die
       // Grenze, darueber gilt "normal" und die beiden Gewerke fallen aus der
       // Auswahl) - und die Arbeiter bekommen einen eigenen Rechner, damit sie

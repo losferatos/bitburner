@@ -190,7 +190,14 @@ export async function main(ns) {
       // Programmkauf lesen.
       const ruecklage = ns.fileExists("data/geldbedarf.txt", "home")
         ? Number(liesVonHome(ns, "data/geldbedarf.txt")) || 0 : 0;
-      const geld = ns.getServerMoneyAvailable("home") - ruecklage;
+      // KLEINES home GEHT VOR (12.12.2026, Skeptiker zur Kaltstart-Zeitgrenze):
+      // Seit die Startlage spaetestens 60 min nach dem Knotenwechsel endet,
+      // laeuft bn4rep.js auch bei home <= 64 GB und legt eine Aug-Ruecklage
+      // an. In BitNode 9 (Ausbau x5) haette sie den ersten Ausbau dauerhaft
+      // gesperrt. Bis 64 GB gilt die Ruecklage deshalb nicht - der Ausbau
+      // kostet dort 1 bis 50 Mio, Augmentierungen ein Vielfaches.
+      const kleinesHome = ns.getServerMaxRam("home") <= 64;
+      const geld = ns.getServerMoneyAvailable("home") - (kleinesHome ? 0 : ruecklage);
 
       // Die Lage des Kerns, EINMAL gelesen. Nur frische Zahlen: eine alte
       // Datei wuerde den Kauf entweder dauerhaft sperren oder dauerhaft

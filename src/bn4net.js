@@ -32,7 +32,7 @@ import { targetMetrics, targetRank, selectMoneyTargets, effectivePrepSec,
 import { laden as ladeRegistry, auswahl as regAuswahl, gilt as regGilt,
   telemetrieTabelle as regTelemetrie, zaehlwerk as regZaehlwerk,
   leseRolle, pruefeRolle, merkmaleAusReset, KNOTEN_MARKEN, knotenMarkeGilt,
-  pickEvictionVictim } from "lib/reg.js";
+  pickEvictionVictim, determinePhase } from "lib/reg.js";
 import {
   runde as mzRunde, motorStunden as mzStunden,
   zuruecksetzen as mzZuruecksetzen, laden as mzLaden,
@@ -673,8 +673,16 @@ export async function main(ns) {
   const phaseJetzt = () => {
     try {
       const pl = parkLage();
-      if (pl.da && pl.park.length > 0) return "normal";
-      return ns.getServerMaxRam("home") <= HOME_KALTSTART_GB ? "kaltstart" : "normal";
+      // Zeitgrenze ab dem Knotenwechsel (12.12.2026): siehe determinePhase
+      // in lib/reg.js. getResetInfo kostet hier nichts, baueLage ruft es
+      // ohnehin.
+      let lastNodeReset = NaN;
+      try { lastNodeReset = Number(ns.getResetInfo().lastNodeReset); } catch { lastNodeReset = NaN; }
+      return determinePhase({
+        parkCount: pl.da ? pl.park.length : 0,
+        homeGb: ns.getServerMaxRam("home"),
+        now: Date.now(), lastNodeReset, homeLimitGb: HOME_KALTSTART_GB,
+      });
     } catch { return "kaltstart"; }
   };
 

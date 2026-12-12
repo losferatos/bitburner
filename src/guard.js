@@ -46,7 +46,7 @@ import { neu as neueUhren, runde as uhrRunde, enginePuls, inKarenz, laden as lad
 import { neu as neueLeiter, signale, schritt, verifiziert, protokolliere, freigeben,
   entwarnung, laden as ladeLeiter, SPROSSEN } from "lib/leiter.js";
 import { laden as ladeRegistry, auswahl, leseRolle, pruefeRolle, merkmaleAusReset,
-  KNOTEN_MARKEN, knotenMarkeGilt } from "lib/reg.js";
+  KNOTEN_MARKEN, knotenMarkeGilt, determinePhase } from "lib/reg.js";
 import { laden as evLaden, anhaengen as evAnhaengen } from "lib/events.js";
 
 const TAKT_MS = 10000;
@@ -389,8 +389,13 @@ export async function main(ns) {
         // Jetzt gilt die Zahl des Kerns, solange sein Block frisch ist. Der
         // eigene Schaetzwert bleibt als Rueckfall - er wird gebraucht, wenn
         // der Kern gar nicht laeuft, und genau dann ist der Waechter dran.
+        // Rueckfall mit derselben Zeitgrenze wie der Kern (12.12.2026,
+        // lib/reg.js determinePhase) - sonst saehe der Waechter bei totem
+        // Kern nach 60 min "kaltstart", der Kern aber "normal". Den Park
+        // kennt er nicht (parkCount 0), das war schon vorher so.
         phase: kernPhaseFrisch(kern, wall, ri.lastNodeReset)
-          || (ns.getServerMaxRam("home") <= 64 ? "kaltstart" : "normal"),
+          || determinePhase({ parkCount: 0, homeGb: ns.getServerMaxRam("home"),
+            now: Date.now(), lastNodeReset: Number(ri.lastNodeReset) }),
         // Knotenmarken nur fuer den laufenden Knoten (lib/reg.js, 05.10.2026).
         dateiDa: (d) => ns.fileExists(d, "home")
           && (!KNOTEN_MARKEN.has(d) || knotenMarkeGilt(ns.read(d), ri.currentNode)),

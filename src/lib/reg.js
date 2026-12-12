@@ -228,6 +228,39 @@ export function sf4Frei(lage) {
   return null;
 }
 
+/**
+ * Startlage ("kaltstart") oder Normalbetrieb?  Reine Funktion fuer bn4net.js.
+ *
+ * Bisher: kaltstart, solange kein Mietrechner da ist UND home <= 64 GB.
+ *
+ * DIE ZEITGRENZE (12.12.2026, BN9 Lauf 2 gemessen). In BitNode 9 gibt es nie
+ * einen Park (CloudServerLimit 0), also hing das Phasenende allein an home.
+ * Dort kostet der Ausbau 32->64 rund 50 Mio und 64->128 rund 159 Mio
+ * (HomeComputerRamCost 5, PlayerObjectServerMethods.ts:30-40), homegrow.js
+ * kauft erst ab dem Dreifachen - zusammen rund 630 Mio. Das Konto stand nach
+ * dem Sprung 1,5 h lang zwischen 50 und 80 Mio. Weil bbtrain.js, blade.js,
+ * bn4life.js und bn4rep.js nur in "normal" gelten, lief in der ganzen Zeit
+ * kein Kampftraining: Kampfwerte 1/1/1/1 nach 90 min, der Bladeburner-Weg
+ * (der Traeger des Knotens) stand.
+ *
+ * Darum endet die Startlage spaetestens `maxMs` nach dem KNOTENWECHSEL. An
+ * den Knotenwechsel gekoppelt, nicht an den Einbau: `lastNodeReset` bleibt
+ * bei einem Augmentierungs-Einbau stehen, die Phase kippt danach also nicht
+ * zurueck (das war Skeptiker-Fund 1 gegen C5 vom 27.09.). Beide Zeiten sind
+ * Wanduhr (Date.now bzw. lastNodeReset aus Date.now).
+ *
+ * Unbekannter Reset-Zeitpunkt: die alte Regel gilt unveraendert.
+ */
+export const KALTSTART_MAX_MS = 60 * 60000;
+export function determinePhase({ parkCount = 0, homeGb = 0, now = NaN,
+  lastNodeReset = NaN, homeLimitGb = 64, maxMs = KALTSTART_MAX_MS } = {}) {
+  if (parkCount > 0) return "normal";
+  if (homeGb > homeLimitGb) return "normal";
+  if (Number.isFinite(now) && Number.isFinite(lastNodeReset) && lastNodeReset > 0
+      && now - lastNodeReset > maxMs) return "normal";
+  return "kaltstart";
+}
+
 export function gilt(e, lage) {
   if (!e || !e.name) return { gilt: false, grund: "Eintrag ohne Namen" };
 

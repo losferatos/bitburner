@@ -44,6 +44,7 @@ export const START_RANG_MAX = 1000;
 // BN11.3). Mit 3 h fiel jeder Lauf mit Offline-Phase heraus. Das 11-h-Loch
 // von BN2.3, fuer das die Regel gebaut wurde, bleibt ausgeschlossen.
 export const LUECKE_MAX_H = 6;
+export const NOT_RANG_MAX = AUSGANG_RANG / 10;
 
 /**
  * Rein: ersetzt `neu` die Kurve `alt`? Bedingungen fuer `neu`: beginnt im
@@ -55,16 +56,55 @@ export function kurveErsetzen(alt, neu) {
   const max = (k) => (k && Array.isArray(k.rangSpanne) ? Number(k.rangSpanne[1]) : NaN);
   const start = (k) => (k && Array.isArray(k.punkte) && k.punkte.length ? Number(k.punkte[0].rang) : NaN);
   if (!neu || !Array.isArray(neu.punkte) || neu.punkte.length < 5) return { ersetzen: false, grund: "Kandidat leer" };
-  if (!(start(neu) < START_RANG_MAX)) return { ersetzen: false, grund: "Kandidat beginnt nicht im Anlauf" };
   if (!(max(neu) >= AUSGANG_RANG)) return { ersetzen: false, grund: "Kandidat erreicht den Ausgang nicht" };
   if (!(Number(neu.dauerH) > 0)) return { ersetzen: false, grund: "Kandidat ohne Dauer" };
+  const altFehlt = !alt || !(max(alt) >= AUSGANG_RANG) || !(Number(alt.dauerH) > 0);
   // Ein Kandidat mit Messloch ersetzt nichts (11.10.2026, Skeptiker: BN2.3
   // haette mit 11 h ohne Punkt die dichte BN2.2-Kurve verdraengt).
-  let luecke = 0;
-  for (let i = 1; i < neu.punkte.length; i++) luecke = Math.max(luecke, Number(neu.punkte[i].h) - Number(neu.punkte[i - 1].h));
-  if (luecke > LUECKE_MAX_H) return { ersetzen: false, grund: "Kandidat mit Messloch " + luecke.toFixed(1) + " h" };
-  if (!alt || !(max(alt) >= AUSGANG_RANG) || !(Number(alt.dauerH) > 0)) {
+  //
+  // NOTKURVE, WENN ES SONST GAR KEINE GIBT (16.12.2026).
+  //
+  // Befund BN9.2: Der abgeschlossene Lauf BN9.1 (Rang 2.690 bis 590.783 in
+  // 29,9 h) fiel an beiden Pruefungen durch - Start ueber 1.000 und ein
+  // Messloch von 14,6 h zwischen Rang 2.690 und 19.226. Der Check-in schrieb
+  // deshalb LINEAR fort: 855 Rang/h, Ende am 03.01. Die Kurve zeigt aber,
+  // dass BN9.1 von Rang 30.427 bis 590.783 nur 10,4 h brauchte (Rate x172
+  // im Lauf). Linear lag um eine Groessenordnung daneben.
+  //
+  // Beide Maengel liegen im ANLAUF, wo die Rate klein ist und Interpolation
+  // wenig kostet. Fehlt jede brauchbare Kurve, wird ein vollstaendiger
+  // Kandidat deshalb auch genommen, wenn Start und Messloecher unter
+  // NOT_RANG_MAX (10 % des Ausgangs) bleiben. Er traegt `notkurve`, und
+  // jeder strenge Kandidat ersetzt ihn spaeter. Ein Messloch oberhalb davon
+  // bleibt verboten; gibt es eine gute alte Kurve, gilt alles wie bisher.
+  const loecher = [];
+  for (let i = 1; i < neu.punkte.length; i++) {
+    const d = Number(neu.punkte[i].h) - Number(neu.punkte[i - 1].h);
+    if (!(d <= LUECKE_MAX_H)) loecher.push({ d, bisRang: Number(neu.punkte[i].rang) });
+  }
+  const luecke = loecher.reduce((m, l) => Math.max(m, Number.isFinite(l.d) ? l.d : Infinity), 0);
+  const streng = start(neu) < START_RANG_MAX && loecher.length === 0;
+  if (!streng) {
+    const notTauglich = altFehlt && start(neu) < NOT_RANG_MAX
+      && loecher.every((l) => Number.isFinite(l.d) && l.bisRang <= NOT_RANG_MAX);
+    if (notTauglich) {
+      return { ersetzen: true, notkurve: true,
+        grund: "Notkurve - es gab keine; Start Rang " + Math.round(start(neu))
+          + (loecher.length ? ", Messloch " + luecke.toFixed(1) + " h im Anlauf" : "") };
+    }
+    if (!(start(neu) < START_RANG_MAX)) return { ersetzen: false, grund: "Kandidat beginnt nicht im Anlauf" };
+    return { ersetzen: false, grund: "Kandidat mit Messloch " + luecke.toFixed(1) + " h" };
+  }
+  if (altFehlt) {
     return { ersetzen: true, grund: "bisherige Kurve fehlt oder ist unvollstaendig" };
+  }
+  // Skeptiker 16.12.: eine strenge Kurve schlaegt die Notkurve nur, wenn sie
+  // nicht viel langsamer ist - sonst wird die Referenz schwaecher und der
+  // Gleichstand-Vergleich zu gnaedig.
+  if (alt.notkurve) {
+    return Number(neu.dauerH) <= Number(alt.dauerH) * 1.25
+      ? { ersetzen: true, grund: "bisherige Kurve ist eine Notkurve" }
+      : { ersetzen: false, grund: "strenger Kandidat viel langsamer als die Notkurve" };
   }
   // Die bisherige Kurve beginnt nach dem Anlauf (14.10.2026, BN6.1 ab Rang
   // 80.340): ein Kandidat, der den Anlauf abdeckt, ersetzt sie - die
@@ -107,7 +147,8 @@ export function kurveAuffrischen(root, knoten) {
     try { alt = JSON.parse(fs.readFileSync(ziel, "utf8")); } catch { alt = null; }
     const e = kurveErsetzen(alt, neu);
     if (!e.ersetzen) return null;
-    fs.copyFileSync(temp, ziel);
+    if (e.notkurve) neu.notkurve = true;
+    fs.writeFileSync(ziel, JSON.stringify(neu, null, 1));
     return "Referenzkurve BN" + knoten + " neu gebaut (" + e.grund + ").";
   } catch {
     return null;

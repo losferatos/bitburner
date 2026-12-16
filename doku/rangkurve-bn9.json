@@ -1,0 +1,92 @@
+{
+ "knoten": 9,
+ "erzeugtAm": "2026-12-16T04:11:54.314Z",
+ "erzeugtVon": "tools/rangkurve-bauen.js",
+ "quellen": [
+  "data/verlauf-strategie.json",
+  "data/checkin.json",
+  "backups/INDEX.tsv (Sicherungen)"
+ ],
+ "hinweis": "Diese Datei wird ERZEUGT, nicht von Hand gepflegt. Bei neuen Daten neu erzeugen: node tools/rangkurve-bauen.js --knoten 9 --mit-sicherungen",
+ "nullpunkt": {
+  "spielzeitMs": 2499221600,
+  "spielzeitH": 694.228,
+  "hSeitKnotenstart": 16.084,
+  "bedeutung": "erster Messpunkt mit Bladeburner-Rang in diesem Lauf - NICHT belegbar der Beitrittszeitpunkt. Fuer die Restzeit ohne Belang, weil nur Differenzen gebildet werden; fuer den Vergleich zweier Laeufe aber schon."
+ },
+ "punkteGesamt": 51,
+ "laeufeErkannt": 2,
+ "stuetzpunkte": 15,
+ "rangSpanne": [
+  2690,
+  590783
+ ],
+ "dauerH": 29.887,
+ "ratenSpanne": [
+  1136.3386476085761,
+  195542.72517321023
+ ],
+ "punkte": [
+  {
+   "h": 0,
+   "rang": 2690
+  },
+  {
+   "h": 14.552,
+   "rang": 19226
+  },
+  {
+   "h": 19.453,
+   "rang": 30427
+  },
+  {
+   "h": 20.453,
+   "rang": 35288
+  },
+  {
+   "h": 21.453,
+   "rang": 43030
+  },
+  {
+   "h": 22.453,
+   "rang": 58366
+  },
+  {
+   "h": 23.453,
+   "rang": 82735
+  },
+  {
+   "h": 24.453,
+   "rang": 138232
+  },
+  {
+   "h": 25.453,
+   "rang": 213339
+  },
+  {
+   "h": 26.454,
+   "rang": 301652
+  },
+  {
+   "h": 27.454,
+   "rang": 418457
+  },
+  {
+   "h": 28.271,
+   "rang": 474733
+  },
+  {
+   "h": 28.454,
+   "rang": 475235
+  },
+  {
+   "h": 29.454,
+   "rang": 506113
+  },
+  {
+   "h": 29.887,
+   "rang": 590783
+  }
+ ],
+ "notkurve": true
+}

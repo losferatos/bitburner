@@ -680,6 +680,17 @@ async function main() {
     sag("  Der Referenzlauf stand bei Rang " + zahl(rang) + " nach "
       + kurve.hJetzt.toFixed(1) + " h und endete nach " + kurve.ende.h.toFixed(1) + " h"
       + " bei Rang " + zahl(kurve.ende.rang) + ".");
+    // Notkurve (16.12.2026, tools/lib/kurvepflege.js): sichtbar machen, dass
+    // der Referenzlauf im Anlauf Luecken hat - die Zahl ist trotzdem um
+    // Groessenordnungen naeher als die lineare Fortschreibung.
+    try {
+      const kd = JSON.parse(fs.readFileSync(path.join(ROOT, "doku", "rangkurve-bn" + knoten + ".json"), "utf8"));
+      if (kd && kd.notkurve) {
+        sag("  Hinweis: Notkurve - der Referenzlauf beginnt erst bei Rang " + zahl(kd.punkte[0].rang)
+          + " oder hat Messloecher im Anlauf; ein vollstaendiger Lauf ersetzt sie.");
+        bericht.etaNotkurve = true;
+      }
+    } catch { /* ohne Hinweis */ }
     if (kurve.luecke) {
       sag("  ACHTUNG: dieser Rang liegt in einer MESSLUECKE des Referenzlaufs (h "
         + kurve.luecke.vonH.toFixed(1) + " bis " + kurve.luecke.bisH.toFixed(1)
@@ -735,7 +746,12 @@ async function main() {
           + " h - also " + proz.toFixed(0) + " % "
           + (v.faktor < 1 ? "SCHNELLER" : "langsamer") + ".");
         bericht.gleichstandFaktor = v.faktor;
-        if (v.faktor > 1.5) {
+        // Skeptiker 16.12.: im Messloch einer Notkurve ist die Referenzzeit
+        // linear interpoliert, waehrend die Rate dort exponentiell waechst -
+        // der Faktor ist dann zu hoch. Dort kein Urteil, nur die Zahl.
+        if (v.faktor > 1.5 && bericht.etaNotkurve && kurve.luecke) {
+          sag("  (Kein Befund: Rang liegt im Messloch der Notkurve, der Vergleich ist dort unscharf.)");
+        } else if (v.faktor > 1.5) {
           urteil = "ZAEH";
           sag("  BEFUND: mehr als 50 % langsamer als der eigene vorige Lauf.");
         }

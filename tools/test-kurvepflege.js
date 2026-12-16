@@ -150,5 +150,27 @@ if (kurveErsetzen) {
   }
 }
 
+// NOTKURVE (16.12.2026): BN9.1 begann bei Rang 2.690 und hatte 14,6 h
+// Messloch im Anlauf (bis Rang 19.226). Ohne jede Kurve wird sie genommen,
+// neben einer guten Kurve nicht. Gegen den alten Stand ROT.
+if (kurveErsetzen) {
+  const BN91 = { rangSpanne: [2690, 590783], dauerH: 29.887, punkte: [
+    { h: 0, rang: 2690 }, { h: 14.552, rang: 19226 }, { h: 19.453, rang: 30427 },
+    { h: 24, rang: 90000 }, { h: 27, rang: 250000 }, { h: 28.454, rang: 475235 }, { h: 29.887, rang: 590783 }] };
+  const e = kurveErsetzen(null, BN91);
+  pruefe("BN9.1 wird ohne alte Kurve als Notkurve genommen", e.ersetzen && e.notkurve === true, e.grund);
+  pruefe("... neben einer guten alten Kurve NICHT", !kurveErsetzen(BN22, BN91).ersetzen);
+  const lochOben = { ...BN91, punkte: [{ h: 0, rang: 2690 }, { h: 1, rang: 9000 }, { h: 2, rang: 19226 },
+    { h: 3, rang: 30427 }, { h: 12, rang: 250000 }, { h: 13, rang: 590783 }] };
+  pruefe("Messloch oberhalb 10 % des Ausgangs bleibt verboten, auch ohne alte Kurve", !kurveErsetzen(null, lochOben).ersetzen);
+  pruefe("Start ueber 10 % des Ausgangs: keine Notkurve", !kurveErsetzen(null, kurve(50000, 590000, 10)).ersetzen);
+  const NOT = { ...BN91, notkurve: true };
+  pruefe("strenger Kandidat ersetzt eine Notkurve bis 25 % langsamer", kurveErsetzen(NOT, kurve(6, 550010, 36)).ersetzen);
+  pruefe("... aber nicht, wenn er viel langsamer ist", !kurveErsetzen(NOT, kurve(6, 550010, 40)).ersetzen);
+  pruefe("Notkurve ersetzt Notkurve nicht", !kurveErsetzen(NOT, BN91).ersetzen);
+}
+pruefe("checkin.js sagt, wenn die Referenz eine Notkurve ist", checkin.includes("Notkurve"));
+pruefe("checkin.js: kein ZAEH im Messloch einer Notkurve", checkin.includes("bericht.etaNotkurve && kurve.luecke"));
+
 console.log("\n=== " + gruen + " gruen, " + rot + " rot ===\n");
 process.exit(rot ? 1 : 0);

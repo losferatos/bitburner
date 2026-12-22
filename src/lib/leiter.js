@@ -292,8 +292,18 @@ export function signale(e) {
         // Wahrheit ueber dieselbe Sache.
         s.push({ sig: "S2", ziel: "fortschritt", schwere: 2,
           alterMotorMs: dMotor,
+          // WERTE IN DEN GRUND (22.12.2026). Am 21.12. um 09:41 beendete
+          // Sprosse 4.5 blade.js mit dieser Meldung, obwohl der Rang laut
+          // data/aktionen.txt in den 45 min davor von 366 auf 449 stieg. Der
+          // Vergleichspunkt war danach nicht mehr rekonstruierbar (Sicherungen
+          // ausgeduennt, Waechterprotokoll rotiert). Jetzt steht er im Grund,
+          // und der Grund landet in data/penalties.json.
           grund: "Traeger '" + t.name + "' seit " + Math.round(dMotor / 60000) +
-            " min Motorzeit nicht gewachsen" });
+            " min Motorzeit nicht gewachsen (jetzt " + Math.round(t.wert) +
+            (gutschrift > 0 ? " + Gutschrift " + Math.round(gutschrift) : "") +
+            ", Vergleichspunkt " + Math.round(e.letzterTraegerWert) +
+            (Number.isFinite(e.letzterTraegerWall)
+              ? " von " + new Date(e.letzterTraegerWall).toISOString() : "") + ")" });
       }
     }
   }

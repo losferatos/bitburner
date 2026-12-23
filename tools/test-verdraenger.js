@@ -89,7 +89,7 @@ if (typeof pick === "function") {
 
 // Verdrahtung im Kern
 const kern = fs.readFileSync(path.join(ROOT, "src", "bn4net.js"), "utf8");
-pruefe("bn4net.js importiert pickEvictionVictim", /pickEvictionVictim\s*\}\s*from\s*"lib\/reg\.js"/.test(kern));
+pruefe("bn4net.js importiert pickEvictionVictim", /pickEvictionVictim\b[^}]*\}\s*from\s*"lib\/reg\.js"/.test(kern));
 const stelle = kern.indexOf("pickEvictionVictim(kandidaten");
 pruefe("bn4net.js ruft den Verdraenger auf", stelle > 0);
 const vorher = kern.slice(Math.max(0, stelle - 1500), stelle);

@@ -33,10 +33,10 @@ export async function main(ns) {
   zeilen.sort((a, b) => b.cores - a.cores || b.ram - a.ram);
   z.push("Wirt | Kerne | Bonus | RAM | share-Faeden | Faeden gesamt");
   for (const r of zeilen.slice(0, 12)) {
-    z.push(`${r.h} | ${r.cores} | x${r.bonus.toFixed(3)} | ${ns.format.number(r.ram * 1e9)} | ${r.share} | ${r.alle}`);
+    z.push(`${r.h} | ${r.cores} | x${r.bonus.toFixed(3)} | ${ns.format.number(r.ram * 1e9)} | ${r["share"]} | ${r.alle}`);
   }
-  const shareGesamt = zeilen.reduce((a, r) => a + r.share, 0);
-  const shareAufHome = zeilen.filter((r) => r.h === "home").reduce((a, r) => a + r.share, 0);
+  const shareGesamt = zeilen.reduce((a, r) => a + r["share"], 0);
+  const shareAufHome = zeilen.filter((r) => r.h === "home").reduce((a, r) => a + r["share"], 0);
   z.push("");
   z.push(`share-Faeden gesamt ${shareGesamt}, davon auf home ${shareAufHome}`);
   const p = ns.getPlayer();

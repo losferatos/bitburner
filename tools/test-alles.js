@@ -197,6 +197,21 @@ const TESTS = [
     schnell: false,
   },
   {
+    datei: "test-blade-ausdauer.js",
+    deckt: "Bladeburner: Ausdauer-Zweig in blade.js",
+    schnell: true,
+  },
+  {
+    datei: "test-kaltstart-zeit.js",
+    deckt: "Kaltstart-Phase endet spaetestens 60 min nach dem Knotenwechsel",
+    schnell: true,
+  },
+  {
+    datei: "test-liste-alle.js",
+    deckt: "liste.js --erledigen --alle: doppelte Alarmeintraege werden gemeinsam archiviert",
+    schnell: true,
+  },
+  {
     datei: "test-registry.js",
     deckt: "Registry, Rollen-Riegel und der Migrationsbeweis gegen die heutige Liste (C.4)",
     schnell: true,

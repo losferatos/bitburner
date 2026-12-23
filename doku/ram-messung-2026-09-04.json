@@ -300,11 +300,11 @@
   "singKosten41": 80,
   "dom": 0,
   "err": null,
-  "bytes": 303309,
+  "bytes": 303863,
   "lines": 5348,
-  "sha256": "b45b9217737fd2389dcc9d546e7b82901646b6bf28d291949f8f6f148848f6f4",
-  "gemessenAm": "2026-10-28T05:48:20.178Z",
-  "quelle": "startdiag.js (ns.getScriptRam im Spiel, SF4.3)"
+  "sha256": "3145c18702b6c13cb201440032c97b65e1e34871daab8cd92880d8d832465c91",
+  "gemessenAm": "2026-12-23T05:52:56.103Z",
+  "quelle": "calculateRam ueber die Bruecke 23.12. (SF4.3), SF4.1-Wert unveraendert laut tools/ram.js"
  },
  {
   "file": "augcount.js",
@@ -464,20 +464,22 @@
  },
  {
   "file": "travel.js",
-  "live41": 94.75,
-  "lokal41": 94.75,
+  "live41": 90.75,
+  "lokal41": 90.75,
   "diff": 0,
-  "lokal42": 58.75,
-  "lokal43": 49.75,
+  "lokal42": 54.75,
+  "lokal43": 45.75,
   "singFns": [
    "joinFaction"
   ],
   "singKosten41": 48,
   "dom": 25,
   "err": null,
-  "bytes": 68792,
+  "bytes": 68847,
   "lines": 1673,
-  "sha256": "a6d803375407031db67c4cf4a4a7e62aeefd49f43fb88949f3573dbb4f8ac248"
+  "sha256": "0d9df73f77f998d1d12cafb32809119d21a984a781829ca1708a69f1ed4a93a4",
+  "gemessenAm": "2026-12-23T06:11:01.889Z",
+  "quelle": "calculateRam ueber die Bruecke (SF4.3), SF4.1 gerechnet mit tools/ram.js"
  },
  {
   "file": "keepalive.js",
@@ -1041,11 +1043,11 @@
   "singKosten41": 0,
   "dom": 0,
   "err": null,
-  "bytes": 318419,
+  "bytes": 318796,
   "lines": 5665,
-  "sha256": "c9f7733d6c1a02e547b0839199d19d204a82cf17e5fe8d01d3580e14f1f67c38",
-  "gemessenAm": "2026-10-09T14:46:00.948Z",
-  "quelle": "startdiag.js (ns.getScriptRam im Spiel, SF4.1)"
+  "sha256": "6a380747b5c325ab2bdccb3a07632c6054229226e89dbbec985dd756dc50d8c2",
+  "gemessenAm": "2026-12-23T05:52:56.107Z",
+  "quelle": "calculateRam ueber die Bruecke 23.12. (SF4.3), SF4.1-Wert unveraendert laut tools/ram.js"
  },
  {
   "file": "contracts.js",
@@ -1278,9 +1280,11 @@
   "singKosten41": 0,
   "dom": 0,
   "err": null,
-  "bytes": 2330,
+  "bytes": 2339,
   "lines": 50,
-  "sha256": "5b6158ed4a8213771f2560815f3ba14810ecdc9d3aad25c6ded8a0f5079ddc3a"
+  "sha256": "d713c46a4dd4bd87d32cd2b7e998efc64d9f1edeb79b5bbffc4226520bae7c4c",
+  "gemessenAm": "2026-12-23T06:11:01.890Z",
+  "quelle": "calculateRam ueber die Bruecke (SF4.3), SF4.1 gerechnet mit tools/ram.js"
  },
  {
   "file": "lage.js",
@@ -1361,18 +1365,20 @@
  },
  {
   "file": "calccheck.js",
-  "live41": 5.2,
-  "lokal41": 5.2,
+  "live41": 5.05,
+  "lokal41": 5.05,
   "diff": 0,
-  "lokal42": 5.2,
-  "lokal43": 5.2,
+  "lokal42": 5.05,
+  "lokal43": 5.05,
   "singFns": [],
   "singKosten41": 0,
   "dom": 0,
   "err": null,
-  "bytes": 5574,
+  "bytes": 5447,
   "lines": 134,
-  "sha256": "70dc641206197042cab351eb4e2641d0e778ca94187349bf59bd4e73c5083d35"
+  "sha256": "0072f7acee8e671f91043a2be6e4fd42d28696ef6446dd09da69af9a0eee26bf",
+  "gemessenAm": "2026-12-23T06:11:01.890Z",
+  "quelle": "calculateRam ueber die Bruecke (SF4.3), SF4.1 gerechnet mit tools/ram.js"
  },
  {
   "file": "netz.js",
@@ -1974,10 +1980,10 @@
   "live41": 6.1,
   "lokal41": 6.1,
   "diff": 0,
-  "sha256": "a290b459c91f6e6eba749f8a95870bae67d1706dd9d73420524690b5239ae101",
-  "bytes": 74691,
-  "gemessenAm": "2026-10-28T13:45:33.002Z",
-  "quelle": "startdiag.js (ns.getScriptRam im Spiel, SF4.1)"
+  "sha256": "d0e13d47bbc651587fcfbdfb04b71427aba8e3104ed1d8e88e289650c005ce75",
+  "bytes": 75073,
+  "gemessenAm": "2026-12-23T05:52:56.108Z",
+  "quelle": "calculateRam ueber die Bruecke 23.12. (SF4.3), SF4.1-Wert unveraendert laut tools/ram.js"
  },
  {
   "file": "lib/einbau.js",

@@ -118,7 +118,7 @@ export async function main(ns) {
     cg.moneyNow = k.moneyMax / 2;
     const gEigen = Math.ceil(calc.growThreads(cg, k.moneyMax, k.moneyMax / 2, p, 1));
     const gEcht = ns.formulas.hacking.growThreads(k, spieler, k.moneyMax, 1);
-    summen.grow.push(gEigen / Math.max(1, gEcht));
+    summen["grow"].push(gEigen / Math.max(1, gEcht));
     sag("  " + s.hostname.padEnd(20) + String(gEigen).padStart(8) + String(gEcht).padStart(10)
       + abw(gEigen, gEcht).padStart(13));
   }
@@ -129,5 +129,5 @@ export async function main(ns) {
   sag("  hackChance  " + mittel(summen.chance).toFixed(3) + " %");
   sag("  hackPercent " + mittel(summen.pct).toFixed(3) + " %");
   sag("  hackTime    " + mittel(summen.zeit).toFixed(3) + " %");
-  sag("  growThreads " + mittel(summen.grow).toFixed(3) + " %");
+  sag("  growThreads " + mittel(summen["grow"]).toFixed(3) + " %");
 }

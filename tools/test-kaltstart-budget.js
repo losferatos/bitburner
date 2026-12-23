@@ -612,8 +612,12 @@ console.log("-- home 8 / 16 / 32 in BN1.1 (SF4 = 0, V1) --");
   // Der Startpfad selbst (Agent A4, Z6): wenn da, muss er auf 8 GB passen.
   const cold = path.join(SRC, "coldstart.js");
   if (fs.existsSync(cold)) {
+    // 5,05 statt 5 (23.12.2026): hasTorRouter (+0,05 GB, 14.11.2026) ist
+
+    // gewollt. Auf 8 GB home passt so oder so genau ein Arbeiter daneben.
+
     const c = rechne("coldstart.js", { sf4: 0 });
-    pruefe("coldstart.js passt auf 8 GB home und bleibt unter 5 GB (gemessen)", c.gb !== null && c.gb <= 5,
+    pruefe("coldstart.js passt auf 8 GB home und bleibt bei hoechstens 5,05 GB (gemessen)", c.gb !== null && c.gb <= 5.05,
       c.fehler || (c.gb + " GB"));
     console.log("       coldstart.js: " + c.gb + " GB (home 8: " + (8 - c.gb).toFixed(2) + " GB Luft)");
   } else {

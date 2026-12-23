@@ -98,7 +98,7 @@ export async function main(ns) {
         return;
       }
       melde("Versuch " + versuch + ": Stand zeigt den Einbau nicht (queued " + s.queued + ", lastAugReset "
-        + new Date(s.augReset).toISOString() + ", hack " + s.hack + ")");
+        + new Date(s.augReset).toISOString() + ", hack " + s["hack"] + ")");
     } catch (e) {
       melde("Versuch " + versuch + ": Fehler " + String(e));
     }

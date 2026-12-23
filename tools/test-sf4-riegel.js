@@ -27,7 +27,12 @@ import { neuerMock } from "./mock/ns.js";
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HIER, "..");
 const REG = await import(pathToFileURL(path.join(ROOT, "src", "lib", "reg.js")).href);
-const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "src", "registry.json"), "utf8"));
+// Der Massstab unten (eingefroren vor K09) kennt das Merkmal "go" (20.11.2026)
+// nicht. Eintraege, die daran haengen, bleiben hier aussen vor - ihre Regel
+// prueft test-registry.js.
+const registryVoll = JSON.parse(fs.readFileSync(path.join(ROOT, "src", "registry.json"), "utf8"));
+const registry = { ...registryVoll, eintraege: registryVoll.eintraege.filter(
+  (e) => !JSON.stringify(e).includes('"requiresFeature":"go"')) };
 
 let gruen = 0;
 let rot = 0;

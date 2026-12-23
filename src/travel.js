@@ -1365,7 +1365,7 @@ export async function run(o) {
     route.push({ city: o.travelTo, join: [], travel: true });
   }
 
-  const travels = route.filter((s) => s.travel).length;
+  const travels = route.filter((s) => s["travel"]).length;
   log(`Plan ab ${getCity()}: ${route.map((s) => s.city + (s.join.length ? " [" + s.join.join(" + ") + "]" : "")).join(" -> ")}`);
   log(`Das sind ${travels} Reise(n) fuer $${(travels * TRAVEL_COST).toExponential(3)}.`);
 
@@ -1408,7 +1408,7 @@ export async function run(o) {
 
   try {
     for (const step of route) {
-      if (step.travel) {
+      if (step["travel"]) {
         if (report.travels >= maxTravels) {
           report.reason = `Reisegrenze ${maxTravels} erreicht`;
           break;

@@ -281,7 +281,7 @@ console.log("-- B. tools/alarme.js: ## Sofort aufraeumen --");
       pruefe("echte Liste (Kopie): Abschnitte ab '## Offen' Byte fuer Byte unveraendert",
         zn.lines.slice(sofortN.end).join("\n") === zv.lines.slice(sofortV.end).join("\n"));
       pruefe("echte Liste (Kopie): Sofort schrumpft (" + sofortZeilenVor + " -> " + (sofortN.end - sofortN.start) + " Zeilen), Handpunkte bleiben",
-        sofortN.end - sofortN.start < sofortZeilenVor && plan.bleibt.every((b) => nachB.includes("### " + b.titel)));
+        (plan.archiv.length === 0 ? sofortN.end - sofortN.start === sofortZeilenVor : sofortN.end - sofortN.start < sofortZeilenVor) && plan.bleibt.every((b) => nachB.includes("### " + b.titel)));
       pruefe("echte Liste (Kopie): jeder archivierte Punkt steht im Archiv UND nicht mehr in der Liste",
         plan.archiv.every((x) => nachA.includes("### " + x.item.titel) && !nachB.includes("### " + x.item.titel)));
       pruefe("echte Liste (Kopie): Archiv behaelt seinen alten Bestand (Rest nach den neuen Eintraegen identisch)",

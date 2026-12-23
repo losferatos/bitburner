@@ -1049,14 +1049,17 @@ async function sofortErledigen(e) {
         new Date(e.beendetAm).toISOString() + " durch " + e.beendetDurch + ": " + e.beleg + "*\n",
       "utf8",
     );
-    await new Promise((fertig, schiefgelaufen) => {
+    // Ueber sofortKette: Ein- und Austragen schreiben dieselbe Datei.
+    const austragen = sofortKette.then(() => new Promise((fertig, schiefgelaufen) => {
       execFile(
         "node",
-        [path.join(ROOT, "tools", "liste.js"), "--erledigen", e.sofortTitel, "--abschnitt", "sofort", "--datei", archiv],
-        { cwd: ROOT, encoding: "utf8" },
+        [path.join(ROOT, "tools", "liste.js"), "--erledigen", e.sofortTitel, "--abschnitt", "sofort", "--alle", "--datei", archiv],
+        { cwd: ROOT, encoding: "utf8", timeout: 30000 },
         (err) => (err ? schiefgelaufen(err) : fertig()),
       );
-    });
+    }));
+    sofortKette = austragen.catch(() => {});
+    await austragen;
     log("info", "Aus ## Sofort genommen: " + e.sofortTitel);
   } catch (err) {
     // Schon von Hand erledigt, oder der Titel passt auf mehrere Punkte: kein Fehler der Bruecke.
@@ -2493,7 +2496,20 @@ function sofortSteht(titel) {
   }
 }
 
-async function sofortZeile(titel, text, quelle = "bruecke") {
+/**
+ * NACHEINANDER (23.12.2026): Beim Aufwachen des Rechners meldeten zwei Wege
+ * denselben Alarm gleichzeitig. Der zweite sah `sofortTitel` noch nicht
+ * gesetzt und trug ihn ein zweites Mal ein - aus den Kopien wurde ein Stau,
+ * weil das Austragen an doppelten Titeln scheiterte.
+ */
+let sofortKette = Promise.resolve();
+function sofortZeile(titel, text, quelle = "bruecke") {
+  const lauf = sofortKette.then(() => sofortZeileNun(titel, text, quelle));
+  sofortKette = lauf.catch(() => {});
+  return lauf;
+}
+
+async function sofortZeileNun(titel, text, quelle) {
   const schluessel = quelle + "|" + titel;
   const jetztMs = Date.now();
   /**
@@ -2568,7 +2584,8 @@ async function sofortZeile(titel, text, quelle = "bruecke") {
         "node",
         [path.join(ROOT, "tools", "liste.js"), "--eintragen", "sofort", "--datei", datei,
           ...(MOMENTAUFNAHMEN.has(titel) && !alarmEintrag ? ["--ersetzen"] : [])],
-        { cwd: ROOT, encoding: "utf8" },
+        // Zeitlimit: ein haengender Kindprozess hielte sonst die ganze Kette an.
+        { cwd: ROOT, encoding: "utf8", timeout: 30000 },
         (err) => (err ? schiefgelaufen(err) : fertig()),
       );
     });

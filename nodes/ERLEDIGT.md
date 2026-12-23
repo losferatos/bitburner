@@ -23,6 +23,1700 @@ die Arbeitsliste, statt den Einzelfall erneut zu flicken.
 
 ---
 
+### UEBERHOLT 22.09.2026: Schub verweigert (1 nicht in master) - Fehlgriff?
+
+*src/hashgym.js ist mit 44fe9b6 eingecheckt.*
+
+1 von 1 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: hashgym.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: RAM-Stempel: bytes/lines werden nicht mitgeschrieben (11.09.2026, KLEIN)
+
+*tools/eichung-stempeln.js zieht bytes/lines mit; Commit 724da41.*
+
+`tools/eichung-stempeln.js` aktualisiert nur `sha256`; `bytes` und `lines`
+in `doku/ram-messung-2026-09-04.json` bleiben auf dem Stand der
+Ursprungsmessung (blade.js: 198053/3616 bei realen 206210/3743). Reine
+Anzeigedaten, test-ram prueft nur den Hash - aber ein Stempel, der eine
+Datei "bestaetigt", die es so nicht gibt, ist irrefuehrend. Entweder
+mitschreiben oder die Felder streichen.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: Sleeves arbeiten gegen das Aufraeumen (11.09.2026)
+
+Waehrend blade aufraeumt, laufen Sleeves nur Tracking (kein Chaos); der Rest geht infiltrieren. Der Mock erzwingt eindeutige Vertraege. *Paket A, eingespielt 22.09.2026 gegen 21:35, alle sieben Werkzeuge mit neuer PID; im Spiel belegt um 21:47.*
+
+`sleeve.js` faehrt Retirement (+0,04 Chaos je Erfolg) und Bounty Hunter
+(+0,02) in derselben Stadt, waehrend die Figur Diplomacy faehrt. Bei drei
+Sleeves rund 0,3 je Minute gegen 0,54 Abbau bei Chaos 47 - das Aufraeumen
+gewinnt, verliert aber gut die Haelfte seiner Wirkung, und bei acht Sleeves
+kippt es. Fix: sleeve.js sollte waehrend `blade.json.aufraeumen === true`
+auf Tracking (+0 Chaos) oder Infiltrate ausweichen. Skeptiker vor dem Einbau.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### UEBERHOLT 22.09.2026: Autosave steht
+
+*Momentaufnahme vom 07.09.; Sicherungen laufen stuendlich, autosaveInterval 60.*
+
+lastSave im Spielstand war bei der Messung um 2026-09-07T14:05:01.030Z bereits 589 Minuten alt (Autosave-Intervall 60 s). Moegliche Ursache: Recovery-Modus oder fehlgeschlagenes IndexedDB-Schreiben.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### UEBERHOLT 22.09.2026: VOLLSTAENDIGER STILLSTAND seit dem Aug-Reset - der Bot laeuft NICHT von selbst wieder an (07.09.2026, 16:06)
+
+*Mit SF4.3 ist der Singularity-Faktor 1; bn4life.js 24 GB statt 293. Der Einbau um 16:21 lief ohne Stillstand an.*
+
+Nachtrag zum Eintrag von 05:40. Die dortige Einschaetzung "loest sich von
+selbst, sobald der erste Mietrechner steht" ist WIDERLEGT. Nach 10,5 Stunden
+reiner Spielzeit steht jeder Wert exakt dort, wo er um 05:38 stand:
+
+  Geld       $1.262   (auf den Dollar identisch - es kommt kein Cent herein)
+  gerootet   8 von 70
+  Kampfwerte 1 / 1 / 1 / 1
+  homeFrei   12,55 GB bei 512 GB und Reserve 128
+  Rang       0, Chance 0,0 %, Ausdauer 1/1
+
+Nur Hacking waechst (65 -> 91) - das ist Erfahrung aus den Worker-Resten,
+kein Geld. checkin.js urteilt STEHT, `tools/rueckstand.js` zeigt Tempo 1,000
+und Rueckstand -0,0 min: das Spiel LAEUFT, es kommt nur nichts dabei heraus.
+
+Die Schleife: bn4life.js belegt 293 GB (5,85 + 18 x 16 ohne SF4) und
+blade.js 94 GB. Damit sind 387 der 512 GB weg, und mit den kleinen Gewerken
+bleibt nichts fuer Hack-Worker uebrig. Ohne Worker kein Geld, ohne Geld kein
+Mietrechner, ohne Mietrechner kein Platz - und blade.js, das den Speicher
+haelt, kann bei Kampfwert 1 ohnehin nichts tun.
+
+Das ist kein Selbstheilungsfall. Ohne Eingriff steht der Lauf beliebig lange.
+
+Naechstliegender Eingriff (Betrieb, ohne src/-Aenderung): blade.js im Spiel
+beenden, damit bbtrain.js die 94,8 GB bekommt und die Kampfwerte anlaufen.
+Der Kern startet blade.js allerdings mit restartPolicy `always` sofort neu -
+es braucht also entweder `data/bn4-stop.txt` (die dokumentierte Vorbedingung
+von blade.js) als Bremse, oder den Fix unten.
+
+Fix (src/, mit Skeptiker): blade.js braucht eine Vorbedingung auf
+Mindestkampfwerte, und bn4life.js gehoert in dieser Lage hinter die
+Geldbeschaffung. Solange kein Geld hereinkommt, ist ein 293-GB-Gewerk fuer
+Faktionsarbeit die falsche Belegung.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ENTSCHIEDEN 22.09.2026 (nicht gebaut): Nach dem Aug-Reset verklemmt sich der Speicher: blade.js sperrt bbtrain.js aus (07.09.2026, 05:40)
+
+*Mit SF4.3 ist bbtrain.js ~12 GB; es startet nach einem Einbau immer. Dass blade.js (100 GB) dann nicht passt (live am 22.09. um 20:38, home 128 GB), stoert nur, solange das Konto unter 5 Mio liegt - dann trainiert niemand. Gemessen dauert diese Phase ~15 min (3,4 -> 5,5 Mio). Ein Prioritaetstausch verschiebt das Problem nur (Skeptiker B3: bbtrain beendet sich nie und blockiert danach blade.js); Bladeburner-Training in bbtrain.js kostet +5 GB genau dann, wenn Speicher am knappsten ist. Die echte Loesung waere Verdraengung nach evictRank - das Feld wird bisher nirgends ausgewertet. Erst angehen, wenn die Ohne-Geld-Phase messbar laenger dauert.*
+
+Der Bot hat gegen 03:48 neun Augmentierungen eingebaut - regulaer, nicht
+durch Sprosse 5 (die stand um 19:48 auf would-execute). Danach sind die
+Kampfwerte wieder 1/1/1/1, der Bladeburner-Beitritt bleibt.
+
+Lage 05:40: home 512 GB, Reserve 128, FREI 12,55 GB. Es laufen bn4life.js
+(293 GB durch Singularity x16) und blade.js (94 GB). blade.js kann nichts
+tun - Chance 0,0 %, Ausdauer 1/1, weil die Kampfwerte bei 1 stehen. Genau
+das Werkzeug, das sie hochzoege, findet keinen Platz: bbtrain.js braucht
+94,8 GB und hat prio 11 gegen blade.js mit prio 10. Ebenso sleeve.js
+(27,9 GB). Der Kern meldet das seit 05:20 in jeder Runde.
+
+Das ist derselbe Klassenfehler wie beim Traeger-Befund vom 06.09.: das
+Gewerk, das den Fortschritt erzeugt, kommt nicht dran, waehrend das Gewerk,
+das den Fortschritt VERBRAUCHT, den Speicher haelt.
+
+Fix: blade.js gehoert hinter bbtrain.js, solange die Kampfwerte unter der
+Einsatzschwelle liegen - entweder ueber eine Vorbedingung (Mindestwerte)
+oder indem blade.js sich bei Chance 0 selbst beendet statt zu warten.
+Skeptiker vor dem Einbau.
+
+Loest sich von selbst, sobald der erste Mietrechner mit 95 GB steht - aber
+das Geld steht bei $1.262, der Park bei 0, gerootet 8 von 70. Bis dahin
+waechst weder Rang noch Kampfwert.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: Waechter straft Werkzeuge, die aus Platzmangel nicht laufen (07.09.2026, 05:40)
+
+guard.js: Werkzeug laeuft nirgends -> Telemetrie null, keine S1-Strafe; data/fehlend.json nennt nur restartPolicy 'always' (checkin: FEHLT > 60 min). bn4door schiebt seine Telemetrie nach home. *Paket A, eingespielt 22.09.2026 gegen 21:35, alle sieben Werkzeuge mit neuer PID; im Spiel belegt um 21:47.*
+
+Um 05:36 meldet der Waechter S1 fuer bbtrain.js, sleeve.js, bn4door.js und
+export.js ("Telemetrie 108 min alt") und setzt bn4rep.js auf EXHAUSTED. Die
+Ursache ist aber kein haengendes Werkzeug, sondern fehlender Speicher - der
+Kern schreibt das ausdruecklich in jede Runde. Sprosse 1 startet etwas neu,
+das nirgends Platz findet; das ist eine Fehlstrafe je Runde.
+
+Fix: S1 muss ruhen, solange der Kern fuer dasselbe Werkzeug "findet nirgends
+Platz" meldet. Der Kern kennt den Grund bereits und koennte ihn in die
+Telemetrie schreiben (z. B. `wartetAufRam: [namen]` in bn4net.json), der
+Waechter liest ihn. Skeptiker vor dem Einbau.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: Waechter misst in der V2-Anlaufphase den falschen Traeger (06.09.2026, 21:25)
+
+Traeger jetzt graft > kampfexp > kampfwerte > rang; kampfExp waechst nur, solange die Figur wirklich trainiert. Im Spiel: kpi.traeger.name = kampfexp. *Paket A, eingespielt 22.09.2026 gegen 21:35, alle sieben Werkzeuge mit neuer PID; im Spiel belegt um 21:47.*
+
+`kpi.traeger` steht auf `hacking`, solange `blade.js` wartet - in BN10 ist
+Hacking aber nicht der Fortschritt, sondern ein Nebenprodukt (Level 126,
+BitNode-Mult 0,4). Der echte Traeger vor dem Bladeburner-Beitritt ist das
+Kampf-Exp, und das waechst sauber mit ~16-20k/h je Wert.
+
+Folge: der Waechter meldete 19:48 S2 "Traeger hacking seit 405 min nicht
+gewachsen" und stand auf Sprosse 5 (Soft-Reset), Zustand EXHAUSTED. Nur weil
+Sprosse 5 in `enforce` nicht scharf ist, blieb es beim Beobachten. In
+`enforce-alles` - dem Modus, der am 06.09. um 12:54 fuer 6 Minuten stand, um
+den toten Kern zu holen - haette er einen Lauf weggeworfen, der planmaessig
+laeuft.
+
+Fix: der Kern muss in V2 vor dem Beitritt das Kampf-Exp als Traeger melden
+(Minimum der vier Werte), nicht Hacking. Ersatzweise: S2 ruht, solange
+`blade.json.wartend` gesetzt ist. Skeptiker vor dem Einbau.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: Kaltstart: SELBST bn4net.js hat keinen Rueckholer (06.09.2026, 12:40)
+
+guard.js hat eine Lebenswache ueber den Kern (0 GB, vor der Karenz, respektiert bn4-stop.txt, Ereignis `note`/kern-neustart gedrosselt je 10 min). Der Kern beendet sich auf SELBST nur, wenn guard/popups/bn4life laeuft (mit Bremsdatei nur popups), sonst verschiebt er. Ein eigener rueckholer.js (erster Entwurf) war im Kaltstart ohne Platz und ist verworfen. Im Spiel belegt 22:44:57: Wache holte den Kern nach SELBST zurueck (pid 2405 -> 7035). **Einspielregel:** guard.js VOR bn4net.js neu starten - ein alter guard ohne Wache zaehlt sonst als Rueckholer.
+
+
+`data/reload.txt` mit `SELBST bn4net.js` beendet den Kern; zurueckholen
+sollen ihn bn4life.js oder popups.js. Im Kaltstart laeuft keiner von beiden
+(bn4life.js braucht 293 GB, popups.js ist Phase `normal`). Der Kern lag
+12:40-13:00 tot. Geholt hat ihn Sprosse 3 des Waechters - aber nur, weil
+`data/guard-modus.txt` von Hand auf `enforce-alles` stand (in `enforce`
+beobachtet Sprosse 3 nur). Danach zurueck auf `enforce`.
+
+Zu tun: der SELBST-Zweig im Kern muss im Kaltstart einen Rueckholer
+sicherstellen (boot.js vorher starten, oder ns.spawn statt exit), ODER
+Sprosse 3 gehoert bei S3a auch in `enforce` scharf - ein toter Kern ist
+kein Fall zum Beobachten. Skeptiker vor dem Einbau.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: ETA-Kurve rechnet gegen das Laufende statt gegen den Ausgang
+
+Commit 865ba14: restH = erster Punkt >= 400.000 plus Nachlauf.
+
+`restzeitAusKurve` in `tools/lib/rangkurve.js:169` gibt `ende.h - hJetzt`
+zurueck - also die Zeit bis zum ENDE des Referenzlaufs. Der Referenzlauf von
+BitNode 10 Lauf 1 endete bei Rang 4.561.258 (`doku/rangkurve-bn10.json`,
+letzter Punkt h=69.7). Gebraucht werden aber nur 400.000 Rang plus die 21
+gewonnenen Black Ops - das Elffache lief der Bot damals nur, weil `ausgang.js`
+noch nicht existierte und der Sprung von Hand kam.
+
+Wirkung, beobachtet am 06.09.2026: Bei Rang 409.436 mit 19 von 21 gefallenen
+Black Ops und voller Ausdauer meldete `checkin.js` "noch 20.0 h Spielzeit,
+fertig Montag 05:02". Tatsaechlich fehlten zwei Black Operations. Am Vortag
+hatte dasselbe Werkzeug bei Rang 50.353 "Sonntag 12:27" gesagt - die Prognose
+ist also zurueckgesprungen, waehrend der Bot sich beschleunigte (672 -> 1.187
+-> 3.344 -> 5.170 Rang/h). Beides ist dieselbe Ursache.
+
+Verschaerft wird es durch die Messluecke: zwischen h=47.8 (Rang 17.594) und
+h=69.6 (Rang 4.543.999) liegt kein einziger Stuetzpunkt, weil die sechs
+Beobachtungsloops am 31.08.2026 abgeschafft wurden. Jeder Rang dazwischen wird
+linear interpoliert - und genau dort steht der Bot in der entscheidenden Phase
+jedes V2-Laufs.
+
+Vorschlag (nicht gebaut, braucht Skeptiker-Lauf):
+
+  - Bezugspunkt aendern: nicht `ende.h`, sondern die Stunde, in der im
+    Referenzlauf die letzte Black Op fiel. Die steht heute nirgends - die
+    Kurve fuehrt nur Rang gegen Stunde. Also entweder beim Erzeugen der Kurve
+    `getNextBlackOp()` mitschreiben, oder ersatzweise den ersten Punkt ueber
+    400.000 nehmen und den Nachlauf als Spanne ausweisen.
+  - Solange die Zahl aus der Messluecke kommt, keine Uhrzeit ausgeben, sondern
+    die belastbare Aussage: wieviele Black Ops offen sind, deren reqdRank und
+    die aktuelle Erfolgschance. `ausgang.json.status` hat den Text bereits
+    ("BlackOps offen: Operation Vindictus").
+  - Betrifft alle 30 V2-Laeufe der Route, nicht nur BitNode 10.
+
+*Stand 04.09.2026, 20:05 - der Abschnitt ist bewusst leer.*
+
+Was hier stand, war zwei Sorten Rauschen:
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: bn4rep.js laeuft in BN10 L2 seit 26 h nicht - kein Einbau, keine Augmentierung, und der Ausbau wird es nie loesen (02.09., 18:02)
+
+*werkzeugWartetGb + Ausbau ohne Amortisationsdeckel (bn4net.js, 1302cd6); belegt durch pre-install-Sicherungen aus BN10 L2.*
+
+**Befund.** `lastAugReset` = `lastNodeReset` = 01.09. 15:59; 0 Augmentierungen
+installiert, 0 gekauft. `bn4rep.js` braucht 846,8 GB und meldet seit Stunden
+"passt auf werk-10 nie und findet auch sonst nirgends Platz".
+
+**Ursache (gemessen 18:00).** Der Park ist voll: 15 von 15 Rechnern
+(`CloudServerLimit 0,6` in BN10), der groesste ist werk-10 mit **512 GB**;
+home hat 1024 GB, davon 256 als Reserve frei. Der Kaufzweig der Leiter ist
+damit zu; der Ausbauzweig (`bn4net.js:750-775`) ruestet immer den
+**kleinsten** Rechner auf (werk-0 64 -> 128 GB) und haengt am
+Amortisationsdeckel - er erreicht in diesem Lauf nie 1024 GB fuer einen
+einzigen Rechner. Konto 5,7 Mrd; 2048 GB kosten 907 Mio (Ausbau von
+werk-10 ~700 Mio).
+
+**Folge.** Der ganze Lauf 2 ohne Augmentierungen: Kampfmultiplikatoren
+bleiben bei den SF-Boni 1,262, Bladeburner-Mults bei 1,0. Lauf 1 hatte die
+Runde (ENTSCHIEDEN: "erst das Paket graften, dann EINMAL einbauen").
+
+**Erwartet.** Der Ausbau muss die Werkzeuge kennen: Wartet ein Werkzeug auf
+Platz (`fehlend` mit "passt nirgends"), ist der Ausbau des GROESSTEN
+Rechners auf die noetige Groesse die richtige Handlung, unabhaengig vom
+Amortisationsdeckel - der zaehlt nur Hackertrag, nicht das, was bn4rep an
+Augmentierungen bringt. Skeptiker-Lauf noetig (bn4net, unbeaufsichtigt).
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 02.09., 18:05: ausgang.js + route.json - der Bot springt selbst (Umbau I.1 des Audits)
+
+`src/ausgang.js` (singularityfrei, ganz oben in der Werkzeugliste) liest
+`src/route.json` und `ns.getResetInfo()`, schreibt `data/verfahren.txt`
+(V1/V2 fuer bn4rep, bn4net, sleeve) und startet `exit.js` auf dem Wirt mit
+Platz, sobald eine der beiden Tueren offen ist. Kein Handsprung, keine
+Rueckfrage, kein `exit-ziel.txt`, kein Selbstsprung-Guard, keine
+Obergrenze 13, kein `BLADE_KNOTEN`. Drei Skeptiker (Logik, Betrieb,
+Anschluss) haben 19 Befunde geliefert, alle eingebaut oder begruendet
+abgelehnt - siehe Commit `[skeptiker]`. `node tools/test-route.js` prueft
+alle 39 Spruenge.
+
+**Offen aus dem Skeptiker-Lauf (nicht Teil dieses Umbaus):**
+- **BN9 hat fuer exit.js (519 GB mit SF4.1) meist keinen Wirt** - keine
+  Mietrechner, Fremdrechner >= 520 GB nur fulcrumtech bei 2 von 5 Wuerfen.
+  Das BN9-Gewerk (`hashes.js`, Audit I.6) muss einen Hacknet-Server auf
+  >= 640 GB bringen oder homegrow dort auf 1024 GB zielen. Bis `hashes.js`
+  liegt, ueberspringt die Route BN9 und meldet das bei jedem Laufbeginn.
+- `boerse.js` (BN8) existiert nicht - BN8 wird uebersprungen, bis es liegt.
+- Geldboden fuer Sleeves/Kurse (Audit I.2) bleibt der naechste Umbau.
+
+Damit erledigt: "Der Bot erkennt den Black-Ops-Ausgang nicht" (31.08.),
+"KURS.md gilt fuer Lauf 1" (Ziel und Verfahren kommen jetzt aus
+`data/ausgang.json`), Skill `/bb` Abschnitt 3 (Handsprung) gestrichen.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: AUDIT VOLLE AUTONOMIE liegt vor - Reihenfolge der Umbauten steht dort (02.09., 17:20)
+
+*Umbauten I.1-I.7 gebaut (9160c75, 1302cd6); Spruenge laufen autonom bis BN9 L3.*
+
+`nodes/AUDIT-AUTONOMIE-2026-09-02.md` (Synthese) und
+`nodes/audit-2026-09-02/` (fuenf Skeptiker-Berichte, 1.212 Zeilen).
+Kernaussage: **kein einziger Uebergang ist heute autonom** - Zielwahl,
+Ausgangserkennung und Selbstsprung-Schutz sind auf einen Menschen gebaut;
+27 der 40 verbleibenden Spruenge sind vom Code verboten. Dazu fehlender
+Geldboden (Sleeves/Kurse ins Minus, Deadlock), Offline-Klumpen, und drei
+Knoten ohne Gewerk (BN9 Hash-Verkauf, BN8 Boerse, BN15 Labyrinth).
+
+**Erster Umbau, vor dem Ende von BN10 L2:** `ausgang.js` + `data/route.json`
+(Abschnitt A/I.1 des Audits). Ohne ihn ist der naechste Sprung wieder
+Handarbeit. Alle Umbauten mit Skeptiker-Lauf, `[skeptiker]` im Commit.
+
+Die aelteren Sofort-Punkte unten sind im Audit enthalten und dort
+eingeordnet (Kaltstart = I.3, Sleeve-Gym = I.2, checkin/tor = I.8, Black-Ops-
+Ausgang = I.1).
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: sleeve.js schickt Sleeves ohne Geldpruefung ins Gym - Konto in 5 min auf -18,5 Mio (02.09., 06:00)
+
+*Geldboden in sleeve.js (gymGeldReicht), 1302cd6.*
+
+**Befund.** Nach dem Kickstart (unten) startete `bn4net` um 05:55:55 `sleeve.js`
+auf `werk-0`. Es setzte beide Sleeves auf Powerhouse-Gym-Training
+(`src/sleeve.js:316`, keine Geldpruefung davor). Gemessen 06:00:15 bis
+06:00:41: Konto von **-16,6 auf -18,5 Mio**, also rund **-73.000 $/s**. Das
+Spiel laesst Gym-Kosten ins Minus laufen; mit negativem Konto kauft der Bot
+weder Portknacker noch Rechner - der Knoten haette erneut gestanden, diesmal
+ohne Ausweg.
+
+**Notstopp (06:01, tools/einmal/):** `sleeve-stub.js` per Bruecke als
+`sleeve.js` ins Spiel geschoben (Repo-Datei unveraendert), Kill ueber
+`data/reload.txt`, `unkick.js` setzte beide Sleeves auf Mug (06:03:49,
+beide `true`). Gleichzeitig hat `contracts.js` (05:55 gestartet) die 24
+liegengebliebenen Vertraege geloest - Konto um 06:02 bei **+86 Mio**, der
+Ausbau lief an (8 Rechner, home 128 GB bis 06:02:29).
+
+**Stand 16:39:** Der Stub ist weg - die Bruecke beobachtet `src/` und hat das
+Original zurueckgeschoben; `sleeve.js` laeuft wieder im Original, Sleeves im
+Gym. Bei 1,5 Mrd Konto ist das tragbar. **Offen bleibt:** vor
+`setToGymWorkout` dieselbe Schwelle wie `bbtrain.js:236` (`GYM_MIN_GELD`),
+sonst passiert das bei jedem Kaltstart wieder. Skeptiker-Lauf noetig.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### UEBERHOLT 22.09.2026: Kampftraining lief tagsueber mit 1/19 der Gym-Rate - Ursache unbekannt (02.09., 16:52)
+
+*Momentaufnahme aus BN10 L2, Ursache nicht mehr rekonstruierbar; der vermutete Figurenstreit ist seit lib/figur.js geregelt.*
+
+**Gemessen.** Reines Gym-Fenster 16:41:26 bis 16:50:55 (`bblage.js`, Spieler
+`CLASS str/def @ Powerhouse Gym`): Kampferfahrung str/def/dex zusammen
+**+16.773 in 9,5 min = rund 106.000 exp/h** (Sleeves tragen per Sync bei).
+Tagesdurchschnitt 06:05 bis 16:41 dagegen: rund 5.100 exp/h ueber alle drei
+(Level 47/55/42 -> 65/64/64, ueber die Levelformel
+`floor(0,5048 * (32 ln(exp+534,6) - 200))` zurueckgerechnet). Das Spiel lief
+dabei mit Tempo 1,00 (`rueckstand.js`, 11,5 h) - die Figur war also die
+meiste Zeit **nicht im Gym**. Wer sie hatte, ist nicht mehr rekonstruierbar:
+`bn4life.js` "lag still und wurde neu gestartet" (16:32:41), sein Protokoll
+ist damit weg. Verdacht: bn4life (Slum Snakes hat 1.588 Rep - das ist
+Faktionsarbeit oder Verbrechen mit der Figur) gegen bbtrain.
+
+**Referenzpunkt fuer den naechsten /bb:** 16:50:55, exp str 35.013 / def
+33.589 / dex 32.990; Ziel je Stat **252.320** (Level 100 bei
+Levelmultiplikator 0,4 x 1,262). Rest bei 106.000 exp/h: **rund 6,2 h
+Spielzeit** bis zum Beitritt. Liegt der naechste Messwert deutlich darunter,
+zuerst `data/bn4life-log.txt` und `data/bblage.json` (`arbeit`) ansehen.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### UEBERHOLT 22.09.2026: Kaltstart: Kickstart am 02.09., 05:55 gemacht
+
+*Momentaufnahme aus BN10 L2.*
+
+`tools/einmal/kick.js` hat `werk-0` (32 GB, 8,8 Mio) ohne den 1,25-Puffer
+gekauft; um 05:56 lief `darkweb.js`, um 16:39 stand das Netz bei 85/85, home
+512 GB, 11 Rechner. Der Eintrag darunter (Kaltstart kostet das Fuenffache)
+bleibt als Reparaturauftrag stehen.
+
+**Hinweis, kein Fehler:** `bn4rep.js` (848 GB) wartet auf einen 1024-GB-Rechner.
+Der kostet in BN10 412 Mio, die Leiter verlangt das Vierfache (1,65 Mrd); bei
+rund 135 Mio/h Zuwachs ist das um 18 Uhr erreicht.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: Kaltstart in BN10: der erste Mietrechner kostet das Fuenffache (02.09., 05:27)
+
+*Kaltstart-Faktor 1,0, Preise aus pl.preise (bn4net.js, 1302cd6).*
+
+**Befund.** 13,5 Stunden nach dem Knotenwechsel steht der Bot unveraendert bei
+**8 von 70 gerooteten Rechnern, home 32 GB, Kampfwerte 1/1/1/1, keine
+Werkbank**. Nur `bn4net.js` laeuft; `blade.js`, `bbtrain.js`, `homegrow.js`,
+`bn4life.js` warten alle auf einen Mietrechner, weil sie ausserhalb von BN4
+mit Singularity-Aufrufen das 16-fache RAM brauchen. Das Konto ist von $2,09
+Mio (01.09., 17:35) auf $9,67 Mio (02.09., 05:27) gewachsen - gekauft wurde
+nichts.
+
+**Ursache (belegt).** Die Kaltstart-Leiter in `src/bn4net.js:640-651` geht bis
+32 GB hinunter und verlangt das 1,25-fache des Preises. Ihr Kommentar rechnet
+mit BN6-Preisen ("64 GB kosten 3,52m"). BN10 hat aber `CloudServerCost: 5`
+(`reference/v301/src/BitNode/BitNode.tsx:855`), und nach
+`ServerPurchases.ts:23-42` kostet 32 GB dort 32 x 55.000 x 5 = **$8,8 Mio**,
+mal 1,25 = **$11,0 Mio**. Erst dann kauft der Bot. Bei der um 05:11-05:27
+gemessenen Rate von rund 350 $/s fehlt dafuer noch etwa eine Stunde
+Spielzeit; bis dahin steht der ganze Knoten.
+
+Dazu `CloudServerMaxRam: 0.5` und `CloudServerSoftcap: 1.1` - beides trifft
+auch die spaeteren Stufen der Leiter.
+
+**Erwartet.** Im Kaltstart (null eigene Rechner) ist der Faktor 1,25 die
+falsche Bremse: Es gibt bei Hacking 69 nichts, wofuer Geld geschont werden
+muesste, und jede Stunde ohne Werkbank ist eine Stunde ohne Training. Faktor
+1,0 im Kaltstart oder eine 16-GB-Stufe ($4,4 Mio; reicht fuer `contracts.js`
+17,65 GB, nicht fuer `darkweb.js` 27,65) - das entscheidet ein Skeptiker-Lauf,
+nicht dieser Eintrag. Mindestens gehoert der Kommentar auf BN10-Zahlen.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: checkin.js: URTEIL ANLAUF erkennt keinen Stillstand (02.09., 05:27)
+
+*Im ANLAUF-Zweig wird jetzt der Traeger aus kpi.json gegen den letzten Besuch mit gleichem Traegernamen gehalten (ab 1 h Spielzeit Abstand); steht er, heisst das Urteil STEHT.*
+
+Der ANLAUF-Zweig meldet nur "Knoten frisch, Division noch nicht offen" und
+prueft nichts gegen den letzten Besuch. 13,5 Stunden bei 8/70 gerooteten
+Rechnern und home 32 GB kamen als `ANLAUF` zurueck, nicht als `STEHT`.
+Erwartet: im ANLAUF-Zweig `gerootet`, `homeRam`, `werkbank` und den
+Kampf-Tiefstand gegen den vorigen Punkt halten; bewegt sich ueber eine
+Stunde Spielzeit keiner davon, ist es `STEHT`.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### UEBERHOLT 22.09.2026: KURS.md gilt noch fuer BN10 Lauf 1 - neu herleiten (01.09., 16:05)
+
+*Den Kurs-Loop gibt es seit 31.08. nicht mehr; kein Code liest KURS.md.*
+
+Der Knotenwechsel ist um **15:59 Uhr** gelaufen: alle 21 Black Ops gefallen,
+`exit.js` hat `destroyW0r1dD43m0n(10, "boot.js")` gerufen, der Bot ist in
+**BN10 Lauf 2 von 3** angelaufen (Hacking 8, $1.262, Netz waechst wieder).
+
+`nodes/KURS.md` beschreibt noch Lauf 1. Die Ausgangsbedingung ist dieselbe
+(21 Black Ops, Daedalus bei Rang 400.000), aber Rate und Restweg sind es
+nicht: Lauf 2 hat einen dauerhaften Sleeve mehr
+(`SleeveCovenantPurchases.tsx:63`), die Roadmap veranschlagt 30 h statt 35 h.
+Lauf 1 hat real **94,9 h Kalenderzeit** gebraucht (28.08. 17:05 bis 01.09.
+15:59), davon aber nur ein Teil gespielt.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: Der Bot erkennt den Black-Ops-Ausgang nicht - der Knoten endet im Stillstand (31.08., 17:10)
+
+*ausgang.js prueft getNextBlackOp() === null; belegt durch die Selbstspruenge seit BN10.*
+
+**Befund.** `src/bn4rep.js:871` setzt `ausgangSteht = eingebauteAugs.includes(EXIT_KEY)`
+mit `EXIT_KEY = "The Red Pill"` (`:88`). Der Aufruf von `exit.js` haengt in
+`:891` allein daran: `if (ausgangSteht && spieler.skills.hacking >= zielLevel)`.
+
+In BitNode 10 fuehrt der Ausgang aber ueber **21 Black Ops**, nicht ueber
+The Red Pill - der Hackingweg braucht Level 6.000 und ist im ENTSCHIEDEN-Kopf
+verworfen. Faellt Operation Daedalus, bleibt `ausgangSteht` **false**.
+`exit.js` wird nie gestartet; kein anderer Ort im Projekt ruft es auf
+(`grep -rn "exit\.js" src/` trifft nur `bn4rep.js` und einen Kommentar in
+`boot.js`). `src/blade.js` kennt `getNextBlackOp()`, zieht daraus aber keine
+Ausgangsentscheidung.
+
+**Folge.** Der Knoten ist fertig, der Bot merkt es nicht und faehrt weiter
+Bladeburner-Aktionen ohne Ziel. Auch die Notrufleitung schweigt: `rufeMenschen`
+steht INNERHALB des Blocks hinter `ausgangSteht`, wird also nicht erreicht.
+Bei der ETA von 26-68 h faellt Daedalus voraussichtlich am 1./2.09. - ohne
+Eingriff gehen danach bis zu zwei Tage verloren.
+
+**Zweiter, unabhaengiger Riegel.** `data/exit-ziel.txt` enthaelt `10`, und der
+Bot steht in BitNode 10. `bn4rep.js:907` weist `zielRoh === eigenerKnoten`
+ausdruecklich ab ("NIE IN DEN EIGENEN KNOTEN AUSSTEIGEN", 24.08.). Die Roadmap
+verlangt hier aber genau das: BN10 dreimal fuer Level 3. Selbst mit
+repariertem `ausgangSteht` bliebe der Sprung blockiert.
+
+**Erwartet:** `ausgangSteht` muss den ODER-Zweig aus `destroyW0r1dD43m0n`
+(`Singularity.ts:1148-1164`) abbilden - The Red Pill ODER
+`getNextBlackOp() === null` bei `inBladeburner()`. `exit.js` selbst kann den
+Black-Ops-Weg bereits (`src/exit.js`, Abschnitt "ZWEITER WEG"), nur ruft ihn
+niemand. Der Selbstsprung-Riegel braucht eine Ausnahme fuer den Fall
+"derselbe Knoten laut Roadmap" - vermutlich ein Zusatzwort in
+`data/exit-ziel.txt` statt einer stillen Lockerung.
+
+**Nicht selbst geaendert:** Aenderung an unbeaufsichtigt laufendem Code, gehoert
+vor dem Einbau durch einen Skeptiker-Lauf.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### ERLEDIGT 22.09.2026: Vier Restbefunde aus dem ersten Skeptiker-Lauf (31.08., 01:40)
+
+*Punkte 1-5 umgesetzt; Rest ist ein Kommentar in bbtrain.js:144 ohne Wirkung.*
+
+Fuenf Commits am unbeaufsichtigten Code geprueft (`a8cbe68`, `0cc22a2`,
+`543cb6f`, `064acef`, `1062631`). Der Fehler der Klasse a - die Firmensperre
+loeschte den Graft-Riegel wieder - ist behoben und committet. Diese vier
+bleiben; keiner richtet unbeaufsichtigt Schaden an, alle sind belegt.
+
+**1. ERLEDIGT 01:50 (Commit `[skeptiker] bn4rep: Graftpruefung unmittelbar
+vor installAugmentations`). `src/bn4rep.js`: die Graftpruefung lag bis zu
+3,5 s vor dem Einbau.**
+Zwischen der Pruefung (`:736-741`) und `installAugmentations` (`:1173`) liegen
+`await ns.sleep(50)` (bis 40-mal) und ein `await ns.sleep(1500)`. Der Messwert
+ist beim Ausfuehren also veraltet. Das Fenster ist klein, aber der Einsatz ist
+bis $450 Mrd - die Pruefung gehoert unmittelbar vor den Aufruf wiederholt.
+
+**2. ERLEDIGT 03:15 (Commit `[skeptiker] graft.js: im Zweifel Marker
+loeschen`). `src/graft.js:63` begruendete den Riegel verkehrt herum.**
+
+`&& !raus.fehler` entfernt: Der Marker wird jetzt geloescht, sobald der
+Besitz nicht positiv bestaetigt ist. Die Asymmetrie traegt die Entscheidung -
+ein faelschlich stehender Marker kostet bis $450 Mrd (blade.js riegelt nicht,
+`Bladeburner.startAction` toetet das Graft in 1 s), ein faelschlich fehlender
+rund 8.000 Rang ueber das ganze Paket, also 2 Prozent des Wegs.
+`graft.js` wird bei jedem Treiberlauf frisch gestartet, die Fassung ist also
+ab dem naechsten Stueck aktiv - kein Neustart noetig.
+
+*Alter Befundtext:*
+`blade.js:2971` liest `graftRiegel = !ns.fileExists(...)` - **Marker
+vorhanden heisst Riegel AUS, Marker geloescht heisst Riegel SCHARF.** Der
+Kommentar behauptet, Loeschen wuerde ihn abschalten. Die Bedingung
+`!raus.fehler` laesst deshalb bei einem Lesefehler einen veralteten Marker
+stehen, statt ihn zu entfernen - das ist die unsichere Seite. Richtig waere:
+bei Zweifel loeschen. Praktisch selten (ohne SF4 fallen alle Riegel
+gleichzeitig aus), aber die Begruendung fuehrt die naechste Aenderung in die
+falsche Richtung.
+
+**3. GEAENDERT 02:45, im laufenden Prozess noch NICHT aktiv.
+`src/bbtrain.js:268`: die Drosselung der Graft-Meldung war tot.**
+
+Behoben durch Verschieben von `letzterGrund = ""` hinter den Graft-Zweig.
+**Bewusst KEIN Neustart ueber `data/reload.txt`:** Der reload-Kanal ist ein
+KILL, und ein Neustart mitten im 40-Stunden-Graftpaket waere mehr Risiko
+als der Terminalspam kostet. Der Punkt ist ohnehin am Verschwinden - der
+Tiefstand steht seit 02:15 bei 168 gegen ZIEL 100 und steigt mit jedem
+Graft weiter, `bbtrain.js` verlaesst seine Warteschleife also nicht mehr.
+Die Fassung greift beim naechsten natuerlichen Start (BitNode-Wechsel).
+
+*Alter Befundtext:*
+`letzterGrund = ""` steht in jeder Runde unmittelbar VOR dem Graft-Zweig, also
+ist `letzterGrund !== "graft"` immer wahr. `sag()` ruft `ns.tprint` - bei
+einem Zwei-Stunden-Graft rund 120 Terminalzeilen statt einer, und das fuer
+jedes Stueck des 42-Stunden-Pakets. Der `"arm"`-Zweig funktioniert nur, weil
+er vor Zeile 268 `continue`t.
+
+**4. `src/bbtrain.js:122-129`: die Entropietabelle ist die optimistische
+Schranke.** Nachgerechnet gegen `PersonObjects/formulas/skill.ts` und
+`EntropyAccumulation.ts:7` (0,98 je Stapel auf `mults.strength` **und**
+`mults.strength_exp`): Das Spiel rundet ab, der Kommentar rundet auf. Nach dem
+**ersten** Graft kann der Tiefstand schon bei 99 stehen, nicht erst nach dem
+zweiten bei 100. Die Aussage "Nach dem zweiten Graft faellt der Tiefstand
+unter ZIEL" stimmt nicht; die Richtung ist harmlos, weil der Riegel ohnehin
+greift.
+
+**5. `src/blade.js:2703`: Eingabe aktualisiert, Ergebnis stehengelassen.**
+Der Charisma-Umbau (`a8cbe68`) rechnet richtig - `309^0,045 + 309/1000 =
+1,60334 %` und `4^0,045 + 0,004 = 1,06837 %` gegen `Bladeburner.ts:735-743`,
+nachgerechnet und geeicht. Aber unter der neuen Charisma-4-Zeile steht
+unveraendert `-> 252,7 Rang je 123 s = 123 Rang/min`. Mit den 169 s, die der
+Kommentar zwei Zeilen darueber selbst nennt, sind es **84 Rang/min**. Der
+Block widerspricht sich um 31 %. Ohne Entscheidungswirkung - Assassination
+steht mit 1.097 Rang/min uneinholbar davor.
+
+**Zitatfehler nebenbei:** `bn4rep.js:727` und der Commit-Text von `064acef`
+belegen `finishWork(true, true)` mit `Prestige.ts:137`. In `reference/`
+enthaelt `Prestige.ts` kein `finishWork` - der Aufruf steht in
+`PersonObjects/Player/PlayerObjectGeneralMethods.ts:137`. Falsche Datei, nicht
+nur falsche Zeile.
+
+**Was der Pruefer nachgerechnet hat und was haelt:** die $450 Mrd des
+Simulacrums exakt (`Augmentations.ts:286` x `GraftableAugmentation` Faktor 3,
+kein BN10-Aufschlag beim Graften), die Markersemantik gegen
+`Person.ts:233-241`, die Stale-Marker-Praemisse von `543cb6f` gegen
+`ServerHelpers.ts:226ff`, die Selbsthaltungsfrage fuer alle drei Riegel
+(keiner haelt sich selbst), und dass `blade.js:3171` `gymGreifen()` vor dem
+Riegel ruft, aber bei GRAFTING `null` liefert, bevor es reist.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### UEBERHOLT 22.09.2026: Graft-Treiber weiterlaufen lassen, ein Stueck je Lauf (ab 31.08., 01:20)
+
+*Ersetzt durch src/graftauto.js (fcd51bb).*
+
+SPTN-97 laeuft seit 00:26 und ist gegen 02:05 durch. Danach in JEDEM
+Vorankommens-Lauf:
+
+```
+node tools/task.js bbgraft.js     # Lage frisch halten, rund 30 s warten
+node tools/graftnext.js --los     # naechstes Stueck aus nodes/GRAFTPLAN.md
+```
+
+Der Treiber tut von selbst nichts, solange ein Graft laeuft - er meldet dann
+"Ein Graft laeuft laut Spielstand". Kein Eingriff noetig, kein Risiko.
+
+**Die Ausnahme, die nicht vergessen werden darf:** Sobald **$150 Bio** auf
+dem Konto stehen, wird `violet Congruity Implant` dazwischengeschoben, nicht
+ans Ende gestellt (Begruendung in `nodes/GRAFTPLAN.md`: es loescht die
+Entropie rueckwirkend, und jedes danach gegraftete Stueck laeuft mit vollen
+Multiplikatoren statt mit 0,98^n). Bei der Geldrate-Erholung von 01:15
+(491 Mrd/h, verdoppelt sich je 40-60 min) ist das fruehestens gegen Mittag
+des 31.08. erreicht - also taeglich beim Treiberlauf gegen den Kontostand
+pruefen.
+
+Messgrundlage und ETA: Eintrag "STAND 01:15" in `nodes/ERLEDIGT.md`.
+
+**NACHGEMESSEN 02:15 - die Prognose "Faktor 9,38" war um Faktor 5,2 zu
+hoch.** SPTN-97 ist um 02:10 fertig geworden (`verfuegbar` 93 -> 92).
+Erwartet war laut Sofort-Punkt ein Tiefstand von "rund 860 statt 96".
+Gemessen: **str 97 -> 168**, also **Faktor 1,732**.
+
+Der Quellcode sagt dasselbe: `Augmentations.ts:1514-1517` gibt SPTN-97
+`strength/defense/dexterity/agility: 1.75`. Mit dem Entropiestapel des
+Grafts (x0,98, `EntropyAccumulation.ts:7`) sind das netto **x1,715** -
+gemessene 1,732 nach Rundung und weiterlaufender Erfahrung.
+
+**Der Fehler war die Zuordnung, nicht die Rechnung:** Die 9,38 stammen aus
+der Paketwirkung aller 38 Stuecke (str x214,6) und wurden einem einzelnen
+Stueck zugeschrieben. Genau der Fehlertyp, vor dem die Projektregeln warnen.
+Fuer die ETA folgt daraus nichts - das Paket wirkt kumulativ, und die 61 h
+sind aus Graftzeit und Aktionszeit gerechnet, nicht aus Kampfwerten.
+
+**Nebenwirkung, die zaehlt:** Der Tiefstand steht mit 168 ueber ZIEL = 100,
+`bbtrain.js` ist damit endgueltig fertig. Der Traeger hat um 02:15 auf
+**Bladeburner-Rang** umgeschaltet (Phase "Black Operations", Rang 1509,
++388 in 209 min = **111/h**). Bionic Legs laeuft seit 02:11, $1,13 Mrd,
+33,2 min.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### UEBERHOLT 22.09.2026: Der Weg steht: Assassination, 21 Stunden - und das Graft-Paket ist bereits maximal (30.08., 18:45)
+
+*Plan fuer BN6, Knoten verlassen.*
+
+**Verfeinert und ersetzt den Eintrag von 18:20.** Zwei Korrekturen sind
+eingeflossen: das maximale Graft-Paket beim heutigen Geldstand und die
+berichtigte Ausdauerregeneration (R = 1,774 statt 2,300, Commit `929f177`).
+
+**Der offene Punkt "das Paket ist fuer die falsche Aktion optimiert" ist
+erledigt - er war unbegruendet.** Ich habe das Paket zweimal greedy gebaut,
+einmal nach den Gewichten von Operation Daedalus (str/def/dex/agi je 0,2) und
+einmal nach denen von Assassination (dex/agi je 0,3, str/def je 0,1). **Beide
+Laeufe waehlen dieselben 38 Augmentierungen.** Es gibt schlicht keine
+Alternative: Alle bezahlbaren Kampf-Augmentierungen werden ohnehin genommen,
+die Zielfunktion hat nichts zu entscheiden.
+
+Skills nach dem Paket (Geldstand 18:41, $7,92 Bio Kosten, 42,0 h Graft-Zeit,
+38 Entropiestapel): **str 62.824, def 17.402, dex 1.374, agi 3.451.**
+Assassination-Chance damit: 100 % bis Level 24, bei Level 32 noch **59,6 %**.
+
+**Die Wegrechnung, mit Arbeitsanteil und Nachschub:**
+
+| Aktion | Erfolge | Versuche | Aktionszeit | Arbeitsanteil | **Realzeit** | Nachschub | min-Chance |
+|---|---|---|---|---|---|---|---|
+| **Assassination** | 533 | 616 | 21,1 h | **1,000** | **21,1 h** | 7,0 h | 60 % |
+| Stealth Retirement | 901 | 932 | 21,2 h | 1,000 | 21,2 h | **23,2 h** | 77 % |
+| Undercover | 1.953 | 1.953 | 22,2 h | 0,657 | **33,9 h** | 63,4 h | 100 % |
+| Raid | - | - | Abbruch nach 349 Gemeinden bei 83.236 Rang | | | | |
+
+**Assassination ist der Weg: 21,1 Stunden.** Es ist die einzige Aktion, die
+sowohl ausdauerneutral laeuft (1,41 Verbrauch gegen 1,774 Regeneration) als
+auch genug Nachschub hat (7,0 h gegen 21,1 h Aktionszeit).
+
+**Damit steht die Gesamtzeit bis zum Knotenausgang: rund 63 Stunden** - 42 h
+Graften, dann 21 h Assassination.
+
+**Was bleibt zu tun, in dieser Reihenfolge:**
+
+1. Die drei Codeaenderungen aus dem gesperrten Graft-Punkt (`blade.js`,
+   `bbtrain.js`, `tools/wache.js`). Ohne sie kein Graft.
+2. `Neuroreceptor Management Implant` und `The Blade's Simulacrum` graften,
+   dann die 38 Augmentierungen.
+3. `blade.js` muss danach Assassination fahren duerfen. Heute ist es durch die
+   Sicherheitsschwelle gesperrt (min-Chance 0,126). Nach dem Graften liegt sie
+   bei 1,000 und faellt erst ab Level 25 - der bestehende Mechanismus sollte
+   also von selbst greifen. **Das ist zu pruefen, nicht anzunehmen.**
+
+**Offen:** Mehrere Operationsarten mischen. Assassination allein braucht
+7,0 h Nachschub bei 21,1 h Aktionszeit - der Vorrat ist also nicht der
+Engpass, und Mischen bringt hier nichts mehr. Der Punkt ist damit erledigt.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: als erledigt/ueberholt/entschieden markiert.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 140 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797978697746 (schutz) seit 2026-12-22T22:31:37.746Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 561 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797911259916 (schutz) seit 2026-12-22T03:47:39.916Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 454 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797830069273 (schutz) seit 2026-12-21T05:14:29.273Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 218 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797737931254 (schutz) seit 2026-12-20T03:38:51.254Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 204 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797486269530 (schutz) seit 2026-12-17T05:44:29.530Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 207 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797473966308 (schutz) seit 2026-12-17T02:19:26.308Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 620 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797432665673 (schutz) seit 2026-12-16T14:51:05.673Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 329 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797092908647 (schutz) seit 2026-12-12T16:28:28.647Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 598 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1797001049547 (schutz) seit 2026-12-11T14:57:29.547Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 448 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796792239974 (schutz) seit 2026-12-09T04:57:19.974Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 561 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796704121848 (schutz) seit 2026-12-08T04:28:41.848Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 570 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796619984069 (schutz) seit 2026-12-07T05:06:24.069Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 458 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796535324143 (schutz) seit 2026-12-06T05:35:24.143Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 714 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796402862864 (schutz) seit 2026-12-04T16:47:42.864Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 416 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796262710046 (schutz) seit 2026-12-03T01:51:50.046Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 696 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796230460765 (schutz) seit 2026-12-02T16:54:20.765Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 546 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796186604713 (schutz) seit 2026-12-02T04:43:24.713Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 743 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796146272063 (schutz) seit 2026-12-01T17:31:12.063Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 478 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796099719017 (schutz) seit 2026-12-01T04:35:19.017Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 315 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1796016955687 (schutz) seit 2026-11-30T05:35:55.687Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 390 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795850388026 (schutz) seit 2026-11-28T07:19:48.026Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 596 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795790914082 (schutz) seit 2026-11-27T14:48:34.082Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 444 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795670388166 (schutz) seit 2026-11-26T05:19:48.166Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 394 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795607712409 (schutz) seit 2026-11-25T11:55:12.409Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 535 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795580367435 (schutz) seit 2026-11-25T04:19:27.435Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 624 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795533802853 (schutz) seit 2026-11-24T15:23:22.853Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 530 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795496233928 (schutz) seit 2026-11-24T04:57:13.928Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 511 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795410392097 (schutz) seit 2026-11-23T05:06:32.097Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 427 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795260788635 (schutz) seit 2026-11-21T11:33:08.635Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 461 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795214030392 (schutz) seit 2026-11-20T22:33:50.392Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 588 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1795013478112 (schutz) seit 2026-11-18T14:51:18.112Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 591 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Alarm ohne-sicherung#1794927710176 (schutz) seit 2026-11-17T15:01:50.176Z; endet, sobald gemessen wird: sicherung-gruen (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Bruecke ohne Sicherung - Spielstand liegt in Downloads
+
+Der brueckenfreie Weg hat gegriffen (letzte gruene Sicherung 511 min alt). Der Stand liegt als bitburnerSave_<epoch>_BN<n>x<level>.json.gz im Downloads-Ordner; tools/backup-check.js liest ihn unveraendert. Nachsehen, warum die Bruecke nicht sichert.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (ohne-sicherung); der juengste bleibt.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 136 Minuten nichts geschrieben (Inhaltsstempel 2026-12-22T20:14:21.871Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1797978638512 (zustand) seit 2026-12-22T22:30:38.512Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 416 Minuten nichts geschrieben (Inhaltsstempel 2026-12-20T22:17:54.510Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1797830008972 (zustand) seit 2026-12-21T05:13:28.972Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 30 Minuten nichts geschrieben (Inhaltsstempel 2026-12-19T22:59:56.760Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1797722986818 (zustand) seit 2026-12-19T23:29:46.818Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 430 Minuten nichts geschrieben (Inhaltsstempel 2026-12-08T21:46:43.367Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1796792181532 (zustand) seit 2026-12-09T04:56:21.532Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 402 Minuten nichts geschrieben (Inhaltsstempel 2026-12-05T22:52:49.368Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1796535265479 (zustand) seit 2026-12-06T05:34:25.479Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 59 Minuten nichts geschrieben (Inhaltsstempel 2026-12-05T11:55:07.365Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1796475259103 (zustand) seit 2026-12-05T12:54:19.103Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 680 Minuten nichts geschrieben (Inhaltsstempel 2026-12-02T05:33:30.142Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1796230401168 (zustand) seit 2026-12-02T16:53:21.168Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 445 Minuten nichts geschrieben (Inhaltsstempel 2026-11-30T21:08:57.533Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1796099658938 (zustand) seit 2026-12-01T04:34:18.938Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 279 Minuten nichts geschrieben (Inhaltsstempel 2026-11-30T00:56:15.484Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1796016897324 (zustand) seit 2026-11-30T05:34:57.324Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 52 Minuten nichts geschrieben (Inhaltsstempel 2026-11-27T03:25:38.997Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1795753063645 (zustand) seit 2026-11-27T04:17:43.645Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 432 Minuten nichts geschrieben (Inhaltsstempel 2026-11-25T22:06:47.803Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1795670331122 (zustand) seit 2026-11-26T05:18:51.122Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 498 Minuten nichts geschrieben (Inhaltsstempel 2026-11-22T20:47:50.145Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1795410336568 (zustand) seit 2026-11-23T05:05:36.568Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 415 Minuten nichts geschrieben (Inhaltsstempel 2026-11-20T15:38:17.402Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1795213972800 (zustand) seit 2026-11-20T22:32:52.800Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 48 Minuten nichts geschrieben (Inhaltsstempel 2026-11-16T14:17:23.725Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1794841546179 (zustand) seit 2026-11-16T15:05:46.179Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 10 Minuten nichts geschrieben (Inhaltsstempel 2026-11-16T08:28:46.099Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1794818340106 (zustand) seit 2026-11-16T08:39:00.106Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 10 Minuten nichts geschrieben (Inhaltsstempel 2026-11-15T11:38:39.222Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Alarm telemetrie#1794743329429 (zustand) seit 2026-11-15T11:48:49.429Z; endet, sobald gemessen wird: telemetrie-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Telemetrie veraltet
+
+Das Spiel ist verbunden, aber der Motor hat seit 355 Minuten nichts geschrieben (Inhaltsstempel 2026-11-08T02:47:15.782Z). Entweder steht der Motor oder der Tab ist eingefroren.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (telemetrie); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-22T03:46:43.785Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797978637060 (zustand) seit 2026-12-22T22:30:37.060Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-21T05:13:28.580Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797911202136 (zustand) seit 2026-12-22T03:46:42.136Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-20T03:38:00.872Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797805079682 (zustand) seit 2026-12-20T22:17:59.682Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-20T03:38:00.872Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797805079682 (zustand) seit 2026-12-20T22:17:59.682Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-19T11:39:55.329Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797722985043 (zustand) seit 2026-12-19T23:29:45.043Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-17T05:43:31.703Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797629213983 (zustand) seit 2026-12-18T21:26:53.983Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-17T02:18:28.867Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797486209159 (zustand) seit 2026-12-17T05:43:29.159Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-16T14:50:07.836Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797473907559 (zustand) seit 2026-12-17T02:18:27.559Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-14T19:55:57.230Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797432605539 (zustand) seit 2026-12-16T14:50:05.539Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-13T20:00:23.626Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1797278151758 (zustand) seit 2026-12-14T19:55:51.758Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-08T04:27:43.043Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796792179928 (zustand) seit 2026-12-09T04:56:19.928Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-07T05:05:26.754Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796704061715 (zustand) seit 2026-12-08T04:27:41.715Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-06T05:34:24.884Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796619925643 (zustand) seit 2026-12-07T05:05:25.643Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-05T12:54:18.616Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796535263990 (zustand) seit 2026-12-06T05:34:23.990Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-04T16:46:42.879Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796475258559 (zustand) seit 2026-12-05T12:54:18.559Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-02T16:53:20.812Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796238562423 (zustand) seit 2026-12-02T19:09:22.423Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-02T04:42:25.596Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796230400711 (zustand) seit 2026-12-02T16:53:20.711Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-12-01T17:30:15.399Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796186544627 (zustand) seit 2026-12-02T04:42:24.627Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-30T17:39:38.301Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796072942476 (zustand) seit 2026-11-30T21:09:02.476Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-28T07:18:50.844Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1796016895581 (zustand) seit 2026-11-30T05:34:55.581Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-27T14:47:36.672Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795850328961 (zustand) seit 2026-11-28T07:18:48.961Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-27T03:21:17.923Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795753063062 (zustand) seit 2026-11-27T04:17:43.062Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-26T05:18:50.975Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795727816118 (zustand) seit 2026-11-26T21:16:56.118Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-25T11:54:13.464Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795670329874 (zustand) seit 2026-11-26T05:18:49.874Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-24T15:22:23.918Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795580307165 (zustand) seit 2026-11-25T04:18:27.165Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-23T05:05:35.962Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795496173875 (zustand) seit 2026-11-24T04:56:13.875Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-21T11:32:40.651Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795410334523 (zustand) seit 2026-11-23T05:05:34.523Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-18T14:50:20.220Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795213971627 (zustand) seit 2026-11-20T22:32:51.627Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-17T15:00:56.275Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1795013418018 (zustand) seit 2026-11-18T14:50:18.018Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-16T12:38:03.577Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1794841545660 (zustand) seit 2026-11-16T15:05:45.660Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-16T08:58:57.481Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1794832681961 (zustand) seit 2026-11-16T12:38:01.961Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-14T16:14:41.506Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Alarm tab#1794743989510 (zustand) seit 2026-11-15T11:59:49.510Z; endet, sobald gemessen wird: tab-verbunden.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Spiel-Tab nicht verbunden
+
+Die Bruecke laeuft, aber seit 2026-11-11T16:06:08.223Z haengt kein Spiel am RFA-Port 12525. Der Bot steht still, solange der Tab zu ist. Eric muss den Tab oeffnen.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (tab); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Schub verweigert (1 nicht in master) - Fehlgriff?
+
+1 von 1 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: installreload.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+*Alarm schub-master#1794781723457 (schutz) seit 2026-11-15T22:28:43.457Z; endet, sobald gemessen wird: schub-ok (Zeit allein beendet ihn nie).*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-master); der juengste bleibt.*
+
+---
+
+### Schub verweigert (1 nicht in master) - Fehlgriff?
+
+1 von 1 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: lib/casino.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-master); der juengste bleibt.*
+
+---
+
+### Schub verweigert (1 nicht in master) - Fehlgriff?
+
+1 von 4 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: lib/handel.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-master); der juengste bleibt.*
+
+---
+
+### Schub verweigert (1 nicht in master) - Fehlgriff?
+
+1 von 1 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: lib/boersepause.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-master); der juengste bleibt.*
+
+---
+
+### Schub verweigert (1 nicht in master) - Fehlgriff?
+
+1 von 3 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: lib/gocheat.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-master); der juengste bleibt.*
+
+---
+
+### Schub verweigert (1 nicht in master) - Fehlgriff?
+
+1 von 3 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: lib/gomcts.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-master); der juengste bleibt.*
+
+---
+
+### Schub verweigert (1 nicht in master) - Fehlgriff?
+
+1 von 1 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: probe-ass.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-master); der juengste bleibt.*
+
+---
+
+### Schub verweigert (1 nicht in master) - Fehlgriff?
+
+1 von 1 geaenderten Dateien unter src/ stehen weder im Git-Index von master noch in hotswap-freigabe.txt. Es wurde NICHTS ins Spiel geschoben - entweder alle oder keine.
+
+Betroffen: lib/einbauhalt.js
+
+War das Absicht? Dann committen (dann steht der Pfad in master) oder `tools/hotswap.js` fahren, das legt die Freigabe selbst. War es ein Fehlgriff - eine Datei im falschen Baum -, dann ist genau dafuer dieser Riegel gebaut.
+
+
+
+
+
+
+
+
+
+
+*Aufgeraeumt am 06.10.2026: Bruecken-Momentaufnahmen vom 03.-05.10. entfernt (Tab wieder verbunden, Sicherungen gruen bis 06.10. 19:45, Schub-Riegel-Meldungen aus dem Corp-Bau).*
+
+- **ERLEDIGT 06.10.2026 - BN3 H2-light (d94276e): Figur fuer The Syndicate nach Sector-12, wenn nur die Stadt fehlt.** Belegt aus Sicherungen: in BN2.3/BN3.1 Zyklus 1 stand die Figur in Ishima (joinrun.js) - kein Syndicate am ersten Einbau. Wirkung haengt am Karma-Timing in BN3.2 (Karma nur aus Toetungsaktionen; in BN2.3 -90 bei 8,5 h). Beim naechsten /bb pruefen: ist The Syndicate vor der Corp-Zuendung (~05:00-06:30 am 07.10.) in getPlayer().factions?
+- **ERLEDIGT 06.10.2026 - BN3 H3 (f582457): Einbausperre 6 h statt 12 h fuer die erste Corp-Runde des Knotens.** Merker data/corp-first-round.json; Nutzen ~0-1 h je Lauf (GESCHAETZT). Beim naechsten /bb: data/einbau.json combatEarlyCorp/corpFirstRound ansehen, sobald die Corp gezuendet hat.
+- **ZURUECKGESTELLT 06.10.2026 - BN3 H1 (Graften mit Corp-Geld, Simulacrum zuerst).** Vorlage nodes/corp-2026-10-05/hebel/vorlage.md: 0-0,5 h mit Syndicate, bedingt. Bekannter Fehler dabei: Corp-Verkaeufe heben geldbedarf um den Erloes an, graftauto bekommt so nie Corp-Geld. Erst anfassen, wenn BN3.2-Messung (Corp-Zuendung, Syndicate, Einbau) vorliegt.
+- **Befund 07.10.2026 06:05 (/bb) - H3-Ausnahme an eine Mini-Runde verbraucht.** Erster Live-Finanzlauf ok: Zuendung bei Corp-Stunde 9,17 (04:32), Boersengang + Verkauf 13,2 Mrd (Bedarf 12,0), Einbau 04:33 mit 6-h-Ausnahme, The Syndicate war Mitglied (H2-light wirkt, Karma -224). Aber: Bewertung 3,9e13 < Bestechungsschwelle 1e14, also KEINE Bestechung - eingebaut wurden nur 5 kleine Stuecke (Neurotrainer I, Wired Reflexes, Aug. Targeting I, EMS-4, EsperTech). Die naechste Runde mit Bestechung bekommt jetzt 12 h (frei ab ~16:40). Moeglicher Fix: Ausnahme nur verbrauchen, wenn die Runde bestochen hat oder Bewertung >= 1e14; sonst einmal in den naechsten Zyklus tragen. Nutzen hoechstens wenige Stunden in BN3.3, Skeptiker-Fall "spaete zweite Runde" beachten. Nicht gebaut (Erics Ansage 06.10.: Corp solide, keine weiteren Umbaurunden). Dazu: BN3.2 Zyklus 1 lief wie BN3.1 langsam (Rang 2.639 bei 8,9 h), nicht wie BN2.3 (15,5k bei 9,8 h) - die ~14-h-Schaetzung fuer BN3.2 ist damit zu optimistisch.
+- **Gemessen 06.10.2026: Corp in BN3.2 bei Knotenstunde ~0,07 gegruendet** (Sprung 19:20, Gruendung 19:23, 3 min no_space dazwischen). Die 18,6 h aus BN3.1 waren ein Einspiel-Artefakt.
+
+- **ERLEDIGT 23.09.2026 - Hashes: Gym im Wiederaufbau, Rangtausch hing am Speicher (Erics Frage).** Spielstand 23.09. 07:26: Improve Gym Training Stufe 0 nach einem ganzen Wiederaufbau (Gym nur 'nicht in der Division', die Division ueberlebt den Einbau), Rangtausch auf Stufe 2 festgefahren (750 > 576 Speicher, 9 Server Cache 1), 4,47-6,2 Hashes/s gingen in den Verkauf. Gebaut: Gym auch im Kampfaufbau (blade.json frisch, tiefstand<100 oder weichtTraining), Stufendeckel aus gemessener Rate und Rest-Erfahrung; Rang nur wenn er in den Speicher passt, sonst bedarfKapazitaet -> hacknet.js baut den kleinsten Cache aus (5 % des freien Kontos); Aug-Ruecklage tabu (auch fuer Server/RAM/Kerne/Level); Traeger heisst rang-netto (Rang minus Hash-Rang des Zyklus). SP-Ausweich vom Skeptiker gekippt. hacknet.js 10,45 GB im Spiel gemessen.
+- **ERLEDIGT 23.09.2026 - Aug-Ruecklage war unerreichbar (92 Billionen).** bn4rep meldete die Summe aller verdienten Augs; fast alles Blade's Simulacrum (150 Mrd * 1,9^10 = 613). Das sperrte bn4net, homegrow, bn4life, graftauto, hashes und hacknet fuer den ganzen Zyklus. Jetzt lib/endspurt.js augRuecklage: nur Stuecke bis zum 10-fachen Konto. Im Spiel 09:14: 10,73 Mrd (ADR-V1).
+- **ERLEDIGT 23.09.2026 (f1b1d75, lib/hackaugs.js kampfknotenNuetzlich) - Strategie: Ruecklage im Kampfknoten nur fuer nuetzliche Augs? (23.09.2026, Skeptiker)** bn4rep kauft jedes verdiente Aug. Mit der neuen Ruecklage spart der Bot ~2 h Hash-Einnahmen (~45.000 Hashes, grob 1.500-2.000 Rang) fuer ADR-V1 (Ruf x1,1, Charisma) - im Kampfknoten kaum Nutzen. Moeglich: im Kampfknoten nur Stuecke mit Kampf-/Bladeburner-Nutzen reservieren (combatNutzen in lib/hackaugs.js). Gehoert zur berechneten Einbaustrategie (Punkt 1277); Spenden-Zweig bn4rep.js:~1985 zieht weiter teuerstesVerdiente ab (ohne Folgen bis Favor 150).
+- **Kosmetik: figwatch meldet im Gym-Aufbau nach einem Einbau Dauerkonflikte (23.09.2026, /bb 18:30).** 14:24-14:47 'vergeben fuer bladeburner, tatsaechlich gym', 16:35 und 17:12 'niemand hat die Figur'. Ursache: blade.js hat EINE Antragsdatei; der Motor-Antrag (prio 20, action bladeburner) ueberschreibt in derselben Runde den Gym-Antrag, und im Zweig 'laeuft schon richtig' wird gar nicht neu beantragt. Kein Leser straft darauf (guard/punish/checkin lesen figwatch nicht); Rang und Training liefen richtig (Rang/h nach Einbau: 306, 310, 563, 1.125 gegen 620 davor). Nur Rauschen in figwatch-log und events.json - mitnehmen, wenn blade.js ohnehin angefasst wird.
+- **ENTSCHIEDEN 24.09.2026: ersten Einbau NICHT fuer den SF9.3-Startserver aufschieben (Rechnung + 3 Opus-Skeptiker).** SF9.3 legt beim Knoteneintritt einen Server an (L100/C10/Cache 5/1 GB, Prestige.ts:327-339); jeder Einbau loescht ihn (PlayerObjectGeneralMethods.ts:130). Wert geeicht: 0,3958 Hashes/s = 356 M$/h in BN1 (Formel = Spielstand exakt; BN1.3 ~381, BN12 ~375, BN5 ~79, BN8 0). Aufschub verliert mehr: der erste Einbau (BitWire +5 % Level, +10 % Erfahrung) gab bis 20:08 Level 368 statt 347-361 (Skill-Formel gegen alle 10 Sicherungen geeicht); ein spaeterer Einbau verschiebt die ~33 min Neustart ohne Einnahmen mit. Die 356 M/h decken nur 5-10 % der ersten Hochlaufstunde, und bn4rep steckt sie ohnehin zuerst in Augs (bn4rep.js:1421-1441). Home-RAM als Hebel haelt nicht (787 k$/GB gegen 55 k$/GB gekaufte Server). Eine Einbausperre haette ausserdem Fehlermodi (90-min-Grenze erzwingt teureren Reset, punish.js spiegelt sie nicht). Nebenbefunde, nicht gebaut: (a) Hashes vor dem ersten Einbau in Coding Contracts statt Verkauf - die ersten 4-5 schlagen den Verkauf, Gesamtwert aber gleichauf (265 M + 26k Ruf gegen 356 M/h); (b) Hacknet-Augs im V1-Knoten wirken kaum, zaehlen aber fuer Daedalus (30 Augs) - erst mit Auswahlrechnung anfassen. Nicht wieder aufmachen ohne neue Messung.
+- **Bruecke still gestorben, 24.09.2026 zwischen 21:19 und 22:15.** Letzte Zeile 21:19:00 'Sicherung pre-install gruen' (Einbau in BN1.2), danach nichts; um 22:44 per /bb neu gestartet. Zwei vorherige Einbauten am selben Tag (16:41, 20:08) hat sie ueberlebt. Um 21:37:19 wurden alle Claude-Transkripte gleichzeitig angefasst (App-Neustart?) - die Bruecke war aus einer Bash-Werkzeugshell dieser Session gestartet und koennte mit ihr beendet worden sein. Nicht belegt: der Stdout-Mitschnitt (%TEMP%/bridge.log) wurde beim Neustart ueberschrieben. Naechstes Mal VOR dem Neustart %TEMP%/bridge.log sichern.
+- **ERLEDIGT 25.09.2026 (tools/lib/v1kurve.js, Referenz BN1.2 13,1 h online / 19,5 h Wanduhr; Skeptiker: Offline-Nacht war produktiv -> Spanne beider Uhren, Kurve baut checkin selbst vor der 48-h-Rotation) - checkin.js: keine Fertig-Schaetzung im Hackingweg (25.09.2026, /bb).** Der V1-Zweig (tools/checkin.js:382-392) gibt immer 'noch nicht schaetzbar' aus und speichert keine Punkte - Erics Vorgabe (Schlusszeile immer mit Datum) ist in V1 nie erfuellt. Level ist kein Traeger (faellt bei jedem Einbau; BN1.2 Hoechststaende vor Einbau: 164, 368, 432, 567, 796 um 16:41/20:08/21:19/23:13/23:49). Plan: nach Abschluss von BN1.2 aus den Sicherungen eine Referenzkurve bauen (wie tools/rangkurve-bauen.js fuer V2) mit den Toren 30 Augs, Level 2500, 100 Mrd, Daedalus-Ruf 2,5 Mio fuer The Red Pill, Level 3000 - und BN1.3 dagegen halten.
+- **ENTSCHIEDEN 23.09.2026 (Eric): kein Autostart fuer die Bruecke.** Nach einem Rechner-Neustart startet sie nicht von selbst; /bb erkennt das (URTEIL: BLIND) und startet sie von Hand. Nicht wieder vorschlagen.
+- **Hash-Verwendung pruefen: Coding Contracts (19.09.2026, Skeptiker).** 'Generate Coding Contract' kostet 25*(L+1) Hashes; ein Vertrag bringt ueber contracts.js Geld. Gegen Sell for Money (4 Hashes = 1 Mio) rechnen, sobald hashes.js eine Woche gelaufen ist und data/hashes.json Zahlen liefert.
+- **BN9: Augmentierungsrunde kostet einen ganzen Tag Anlauf (16.09.2026).** Am 15.09. 15:55 stand der Bot 3,6 h vor dem Bladeburner-Beitritt (Kampfwerte 88/123/122/67). Am 16.09. 16:05: in Bladeburner, aber Rang 95, Kampfwerte 90/138/90/89, spielzeitSeitAug 20,6 h - dazwischen wurde installiert, die Werte fielen auf 1 und wurden neu hochtrainiert (bbtrain, blade.js 'weicht bbtrain'). In BN9 zaehlen Kampfwerte nur 0,45; der Weg bis 100 dauert ~20 h. Pruefen, ob die Install-Regel in BN9 (und anderen Knoten mit kleinem StrengthLevelMultiplier) vor dem ersten Rang ueberhaupt zuenden darf. Dazu: checkin meldet '8 gekaufte Augs beim Sprung verfallen', obwohl kein Sprung war (Lauf weiter BN9 L1) - Zaehler `queued_augs_at_jump` pruefen; und Waechter ERSCHOEPFT auf bn4door.js Sprosse 2 seit 15.09. **Nachtrag 18.09.:** dritter Install in BN9 am 17.09. 18:24 (nach dem vom 17.09. ~15:45); Rang in 36 h nur 95 -> 10.355, der Bot steht nach jedem Install wieder bei Kampfwerten ~1 und wartet auf bbtrain. **GEBAUT 22.09.2026 (Paket A):** bn4rep sperrt den Einbau in Kampfknoten, solange die Kampfwerte im Aufbau sind (tiefstand < 100) und bis mindestens max(12 h, 2 x Aufbaudauer) seit dem letzten Einbau vergangen sind (lib/endspurt.js kampfEinbauSperre, Uhr in data/einbau-uhr.json); punish.js haelt sich daran. Im Spiel: einbau.json kampfAufbau=true. Die Meldung '2 gekaufte Augs beim Sprung verfallen' stammte aus einer ungeprueften Zahl im Sprung vom 22.09. vormittags; seit Paket B zaehlen nur gestempelte Spruenge (wartendeGeprueft). bn4door-ERSCHOEPFT sollte verschwinden, seit seine Telemetrie auf home liegt - beim naechsten /bb pruefen, dann diesen Punkt streichen.
+- **Bruecke stirbt still (12.09.2026, zweimal binnen 12 h).** Um 04:52 tot vorgefunden (letzter Lebenszeichen unbekannt), per Start-Process neu gestartet; um 06:45 wieder tot - letzte Logzeile 03:53:36 'Sicherung hourly gruen', kein Fehler in stdout/stderr, danach nichts. Der Prozess endet ohne Meldung zwischen zwei Stundensicherungen. Nachsehen: unbehandelte Promise-Rejection / RFA-Socket-Ende ohne Reconnect? Log liegt in %TEMP%ridge.log. Solange offen: Bruecke bei jedem /bb pruefen. **Nachtrag 14.09.:** dritter Tod, diesmal mit Spur - letzte Zeilen 16:44:32 'Handschlag angefragt: install -> pre-install' und 16:44:33 'Sicherung pre-install gruen', danach nichts; der Sprung BN4 -> BN9 lag zwischen 16:44 und 17:15. Verdacht: die Bruecke stirbt beim Reset/Sprung (RFA-Verbindung bricht, kein Reconnect, Prozess endet still). **Nachtrag 17.09.:** Verdacht Sprung reicht nicht - um 15:42 per Start-Process gestartet, letzte Logzeile 15:44 'Sicherung hourly gruen', um 16:30 kein Prozess mehr, stderr leer, Rechner lief durch, kein Sprung, kein Reset. Die Bruecke stirbt also auch im Normalbetrieb binnen Minuten. Erste Frage: beendet die Werkzeug-Shell von Claude Code ihre Kindprozesse beim Turn-Ende (Start-Process aus PowerShell-Tool)? Gegenprobe: Bruecke aus einem eigenen Terminal-Fenster starten. **Nachtrag 18.09.:** Shell-Verdacht widerlegt - die Bruecke vom 17.09. 16:31 lief 12 h, ueberlebte einen Install (18:24) und eine Trennung (20:04), verband 04:09 neu und war um 05:11 tot; letzte Zeilen 04:10:31 'Bruecke ohne Sicherung' + 'Sicherung hourly gruen'. Auffaellig: der Tod folgt jedes Mal kurz nach einer Sicherung direkt nach einem (Wieder-)Verbinden.
+- **Beobachten: Gym-Fenster unter der Black-Op-Schwelle (11.09.2026).** Seit 0,90 vor dem Endspiel kann der Bot ins Gym gehen, wenn nichts ueber Schwelle liegt und die Black Op zwischen 0,35 und 0,90 steht; der Rang steht dann, S2 spricht nach 45 min an. Beim naechsten /bb pruefen, ob Strafen 'Sprosse 4.5 auf fortschritt' mit Aktion Gym/* auftauchen. Falls ja: dem Waechter die Wartelage melden (wie `aufraeumen`).
+- **checkin.js: Datum aus alter Rate (11.09.2026).** Bei ~0 Spielzeit seit dem letzten Besuch wurde die gespeicherte Stillstandsrate weiterverwendet und 'FERTIG VORAUSSICHTLICH: 14.12.2027' ausgegeben. Ohne neue Spielzeit soll das Werkzeug kein Datum nennen.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-master); der juengste bleibt.*
+
+---
+
+### Autosave steht
+
+lastSave im Spielstand war bei der Messung um 2026-11-15T13:40:51.009Z bereits 122 Minuten alt (Autosave-Intervall 60 s). Moegliche Ursache: Recovery-Modus oder fehlgeschlagenes IndexedDB-Schreiben.
+
+*Alarm autosave#1794750650388 (zustand) seit 2026-11-15T13:50:50.388Z; endet, sobald gemessen wird: autosave-frisch.*
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (autosave); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Autosave steht
+
+lastSave im Spielstand war bei der Messung um 2026-11-12T03:39:03.753Z bereits 465 Minuten alt (Autosave-Intervall 60 s). Moegliche Ursache: Recovery-Modus oder fehlgeschlagenes IndexedDB-Schreiben.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (autosave); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Autosave steht
+
+lastSave im Spielstand war bei der Messung um 2026-10-30T14:58:21.588Z bereits 71 Minuten alt (Autosave-Intervall 60 s). Moegliche Ursache: Recovery-Modus oder fehlgeschlagenes IndexedDB-Schreiben.
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: Momentaufnahme (autosave); gilt sie noch, meldet die Bruecke neu.*
+
+---
+
+### Grosser Schub verweigert (9 Dateien) - sieht nach einem Merge aus
+
+9 Dateien unter src/ haben sich gleichzeitig geaendert; die Grenze liegt bei 8. Es wurde NICHTS ins Spiel geschoben.
+
+War das ein Hot-Swap? Dann `tools/hotswap.js` fahren und die Reihenfolge aus Auftrag 9 einhalten. War es Absicht? Dann C:\Users\erche\Desktop\claude_projecto\bitburner\data\schub-frei.txt anlegen (gilt 30 min) und eine Datei erneut speichern.
+
+Geaendert: ausgang.js, boot.js, coldbuy.js, coldstart.js, exit.js, homegrow.js, lib/reg.js, lib/route.js, route-lauf2.json
+
+*Archiviert 2026-12-23T05:56:20.269Z von tools/alarme.js: aeltere Wiederholung derselben Ursache (schub-gross); der juengste bleibt.*
+
+---
+
 ### Tab fror ein, Spiel speicherte 8 h nicht - Endlosschleife in maennerNoetig (blade.js)
 
 **Behoben 03.10.2026 (3c85b0c/0d1bf69, Skeptiker Opus).** Seit 08:33 UTC fror

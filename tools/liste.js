@@ -204,6 +204,41 @@ try {
     // mit kurzen Titeln auf; ohne Einschraenkung traefe ein gleich beginnender
     // Punkt in "Offen" und wuerde still archiviert (Skeptiker 14.11.2026).
     const nurAbschnitt = arg("--abschnitt");
+    // --alle (23.12.2026): jeder Punkt mit EXAKT diesem Titel geht ins Archiv,
+    // Originaltext fuer Originaltext. Doppelte Alarmeintraege liessen sonst
+    // jedes Austragen an "passt auf mehrere Punkte" scheitern.
+    if (argv.includes("--alle")) {
+      const weg = new Set();
+      const bloecke = [];
+      for (const s of parsed.sections) {
+        if (nurAbschnitt && !s.title.toLowerCase().startsWith(nurAbschnitt.toLowerCase())) continue;
+        for (const it of items(parsed, s)) {
+          if (it.title.trim().toLowerCase() !== prefix.trim().toLowerCase()) continue;
+          let ende = it.line + 1;
+          while (ende < s.end && !parsed.lines[ende].startsWith("### ")) ende++;
+          for (let k = it.line; k < ende; k++) weg.add(k);
+          bloecke.push(parsed.lines.slice(it.line, ende).join("\n").trimEnd());
+        }
+      }
+      if (!bloecke.length) throw new Error("Kein Punkt heisst '" + prefix + "'.");
+      let vorweg = [];
+      if (arg("--datei")) {
+        try { vorweg = [entryFrom(arg("--datei"))]; }
+        catch (e) { console.log("HINWEIS: " + e.message); }
+      }
+      const arch = parse(ARCHIVE);
+      writeChecked(ARCHIVE, arch, [
+        ...arch.lines.slice(0, arch.headEnd + 1),
+        "",
+        ...[...vorweg, ...bloecke].join("\n\n").split("\n"),
+        "",
+        "---",
+        ...arch.lines.slice(arch.headEnd + 1),
+      ]);
+      writeChecked(LIST, parsed, parsed.lines.filter((_, i) => !weg.has(i)));
+      console.log(bloecke.length + " Punkt(e) '" + prefix + "' ins Archiv gelegt.");
+      process.exit(0);
+    }
     let treffer = null;
     for (const s of parsed.sections) {
       if (nurAbschnitt && !s.title.toLowerCase().startsWith(nurAbschnitt.toLowerCase())) continue;

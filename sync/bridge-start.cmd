@@ -25,9 +25,10 @@ REM  einen Fehler, den ein zwoelfter Neustart nicht behebt.
 REM  Anders einstellen: vor dem Start  set BRIDGE_START_MAX=8
 REM  Das Protokoll steht in data\bridge-start.log (ISO-Zeit, Tab, Text).
 REM
-REM  KEIN AUTOSTART. Eric hat den Eintrag in den Windows-Autostart abgelehnt
-REM  (23.09. und 03.11.2026). Diese Datei startet nichts von selbst; sie wird
-REM  von Hand oder per WMI gestartet:
+REM  AUTOSTART seit dem 23.12.2026, von Eric ausdruecklich verlangt (vorher am
+REM  23.09. und 03.11.2026 abgelehnt): tools\bruecke-autostart.vbs, als Kopie
+REM  Bitburner-Bruecke.vbs in shell:startup, ruft diese Datei ohne Fenster auf.
+REM  Von Hand oder per WMI geht es weiterhin:
 REM    Start-Process -FilePath sync\bridge-start.cmd -WindowStyle Minimized
 REM    cmd /c sync\bridge-start.cmd            (WMI Win32_Process.Create)
 REM  Sie ueberlebt keine Abmeldung und keinen Rechnerneustart, aber jeden

@@ -392,6 +392,12 @@ const NS_PORT = {
   writePort: "PW", tryWritePort: "PW", readPort: "PR", peek: "PP", clearPort: "PC", nextPortWrite: "PN", getPortHandle: "PH",
 };
 
+/** Neue Namen unter ns.port (23.12.2026), dieselben Senken wie die alten. */
+const NS_PORT_NEU = {
+  write: "writePort", tryWrite: "tryWritePort", read: "readPort", peek: "peek", clear: "clearPort",
+  nextWrite: "nextPortWrite", getHandle: "getPortHandle",
+};
+
 /** Siehe ev(): liefert zu einem Aufruf ns.X(...) die Senke oder null. */
 function nsAufruf(call) {
   const c = call.callee;

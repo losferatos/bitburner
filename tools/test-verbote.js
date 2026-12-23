@@ -190,6 +190,7 @@ const RELOAD_ERLAUBT = ["waechter.js", "watchdog.js"];
 const BLOCKADEN = [
   { muster: /ns\.prompt\s*\(/, name: "ns.prompt(", grund: "wartet ewig auf eine Antwort, die niemand gibt" },
   { muster: /nextPortWrite\s*\(/, name: "nextPortWrite(", grund: "wartet ewig auf einen Schreibvorgang" },
+  { muster: /port\.nextWrite\s*\(/, name: "port.nextWrite(", grund: "wartet ewig auf einen Schreibvorgang" },
 ];
 
 /**
@@ -578,6 +579,7 @@ let probeFehler = 0;
     ['await ns.singularity.softReset("boot.js")', "softReset("],
     ['const a = await ns.prompt("weiter?")', "ns.prompt("],
     ['await ns.nextPortWrite(1)', "nextPortWrite("],
+    ['await ns.port.nextWrite(1)', "port.nextWrite("],
   ];
   for (const [zeile, name] of probeZeilen) {
     const alleMuster = [...VERBOTE, ...BLOCKADEN];

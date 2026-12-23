@@ -162,9 +162,11 @@ function neueWelt(o = {}) {
     read: (f) => w.texte[f] ?? "",
     rm: (f) => { rec("rm", f); return dateienVon("home").delete(f); },
     getResetInfo: () => ({ lastNodeReset: Date.now() - 3600e3, currentNode: 1, ownedSF: new Map(o.sf4 ? [[4, 1]] : []) }),
-    clearPort: (p) => { rec("clearPort", p); w.ports[p] = []; },
-    writePort: (p, v) => { (w.ports[p] ||= []).push(v); },
-    peek: (p) => (w.ports[p] && w.ports[p].length ? w.ports[p][0] : "NULL PORT DATA"),
+    port: {
+      clear: (p) => { rec("clearPort", p); w.ports[p] = []; },
+      write: (p, v) => { (w.ports[p] ||= []).push(v); },
+      peek: (p) => (w.ports[p] && w.ports[p].length ? w.ports[p][0] : "NULL PORT DATA"),
+    },
     cloud: {
       getServerNames: () => [...w.eigene],
       getServerLimit: () => 25, getRamLimit: () => 1048576,

@@ -4,7 +4,7 @@
  * Auftrag kommt als JSON in ns.args[0]: {job, ops: [[code, ...args], ...]}.
  * Jede Op laeuft in try/catch; ein Fehler stoppt die uebrigen NICHT (der
  * Koordinator plant jeden Zyklus aus dem echten Zustand neu, Fehler heilen
- * sich so selbst). Ergebnis geht als JSON auf RESULT_PORT (writePort 0 GB,
+ * sich so selbst). Ergebnis geht als JSON auf RESULT_PORT (port.write 0 GB,
  * Ports sind netzweit - das Skript darf auf jedem Wirt laufen).
  *
  * KEIN Corp-Funktionsname in dieser Datei (RAM, siehe corplib.js).
@@ -46,5 +46,5 @@ export function runAct(ns, table) {
 
 /** Ergebnis auf den Port; bei vollem Port (50 Eintraege) das Aelteste verwerfen */
 export function sendResult(ns, out) {
-  ns.writePort(RESULT_PORT, JSON.stringify(out));
+  ns.port.write(RESULT_PORT, JSON.stringify(out));
 }

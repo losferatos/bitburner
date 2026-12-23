@@ -312,7 +312,7 @@ async function runScriptInner(ns, rt, script, order) {
   const t0 = Date.now();
   for (;;) {
     for (;;) {
-      const raw = ns.readPort(RESULT_PORT);
+      const raw = ns.port.read(RESULT_PORT);
       if (raw === "NULL PORT DATA") break;
       try {
         const r = JSON.parse(String(raw));

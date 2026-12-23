@@ -611,11 +611,11 @@
   "singKosten41": 0,
   "dom": 25,
   "err": null,
-  "bytes": 97258,
+  "bytes": 97508,
   "lines": 1957,
-  "sha256": "b57cf37dcdb4ff1d9cf6803e9ed913ddcf5983805246373970c54514f2687089",
-  "gemessenAm": "2026-09-04T18:37:34.768Z",
-  "quelle": "startdiag.js (ns.getScriptRam im Spiel)"
+  "sha256": "0230c9a4591aa2c397a1aaf3ce7902282a396a3b64df2614b1f07d7becfa00b2",
+  "gemessenAm": "2026-12-23T04:34:17.492Z",
+  "quelle": "calculateRam ueber die Bruecke (port.*-Umbau, SF4 wie im Spiel)"
  },
  {
   "file": "homeram.js",
@@ -1214,9 +1214,9 @@
   "singKosten41": 0,
   "dom": 0,
   "err": null,
-  "bytes": 9166,
+  "bytes": 9171,
   "lines": 217,
-  "sha256": "95d496dceaddaae0065038c038a4cec17f87092aaa68553f8cca0647daa6a0e9"
+  "sha256": "286664ff0817824dbf2752bed8ba228502b5641e5a752a099b9cb1853c0fbc7c"
  },
  {
   "file": "hacknet.js",
@@ -2034,9 +2034,9 @@
   "live41": 5.05,
   "lokal41": 5.05,
   "diff": 0,
-  "sha256": "eab02dd76023066294eeced93931adafb64d17422610cce9e18a0e59883823a0",
-  "bytes": 17587,
-  "gemessenAm": "2026-11-14T16:24:40.184Z",
-  "quelle": "startdiag.js (ns.getScriptRam im Spiel, SF4.1)"
+  "sha256": "f17c89922edada8273ab66ce5ab50437dd35a730f51829dff1faa38c9ae9c4c9",
+  "bytes": 17218,
+  "gemessenAm": "2026-12-23T04:34:17.496Z",
+  "quelle": "calculateRam ueber die Bruecke (port.*-Umbau, SF4 wie im Spiel)"
  }
 ]

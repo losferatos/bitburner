@@ -80,7 +80,7 @@ export async function main(ns) {
     // erreicht das Guthaben die noetige Schwelle nie, und das erreichbare
     // Netz waechst nach einem Reset nicht mehr.
     let reserve = 0;
-    const rohWert = ns.peek(RESERVE_PORT);
+    const rohWert = ns.port.peek(RESERVE_PORT);
     if (typeof rohWert === "number" && rohWert > 0) reserve = rohWert;
 
     // Wachdienst: Der Autopilot beendet sich selbst, sobald eine neue Fassung

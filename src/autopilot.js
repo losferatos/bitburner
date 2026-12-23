@@ -653,8 +653,8 @@ export async function main(ns) {
       }
     }
 
-    ns.clearPort(RESERVE_PORT);
-    ns.tryWritePort(RESERVE_PORT, Math.max(reserve, goalHold));
+    ns.port.clear(RESERVE_PORT);
+    ns.port.tryWrite(RESERVE_PORT, Math.max(reserve, goalHold));
 
     // --- 1. Zugriff verschaffen -------------------------------------------
     for (const host of hosts) {

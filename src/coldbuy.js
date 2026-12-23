@@ -36,7 +36,7 @@ export async function main(ns) {
 
     // peek liefert bei leerem Port die Zeichenkette "NULL PORT DATA" -
     // Number() macht daraus NaN, und NaN > 0 ist falsch: Reserve 0.
-    let reserve = Number(ns.peek(RESERVE_PORT));
+    let reserve = Number(ns.port.peek(RESERVE_PORT));
     if (!(reserve > 0)) reserve = 0;
     const geld = Math.max(0, ns.getServerMoneyAvailable("home") - reserve);
 

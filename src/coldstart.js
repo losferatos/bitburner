@@ -252,8 +252,8 @@ export async function main(ns) {
     const miet = server.filter((s) => /^werk-/.test(s.host)).reduce((a, s) => a + s.ram, 0);
     const schritt = naechsterSchritt(ns, homeGb, geld, miet);
     // Port leeren und neu beschreiben: es soll immer genau EIN Wert dort stehen.
-    ns.clearPort(RESERVE_PORT);
-    ns.writePort(RESERVE_PORT, schritt.reserve);
+    ns.port.clear(RESERVE_PORT);
+    ns.port.write(RESERVE_PORT, schritt.reserve);
 
     // darkweb.js hoechstens alle 3 Minuten, nie doppelt.
     if (mitDarkweb && schritt.darkweb && geld >= schritt.preis

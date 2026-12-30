@@ -567,6 +567,30 @@ if (OHNE_BRUECKE) {
   const l4 = lies();
   pruefe("nach dem Bruecken-Neustart: 'ausgang' offen, beendete bleiben beendet, nichts verloren",
     l4.alarme.find((a) => a.schluessel === "ausgang").status === "offen" && l4.alarme.find((a) => a.schluessel === "socket").status === "beendet" && l4.alarme.length === l3.alarme.length);
+
+  // 4b. Ein Werkzeug beendet einen Alarm, waehrend die Bruecke laeuft
+  // (30.12.2026): sie schrieb bis dahin ihre Fassung aus dem Speicher zurueck
+  // und oeffnete ihn damit wieder.
+  let s4 = starteSpiel(rfa, baueSave({ identifier: FREMD, playtime: 12 * MIN, port: rfa }));
+  await warteBis(() => offene().some((x) => x.schluessel === "socket"), 20000);
+  await schlaf(500);
+  s4.schliessen();
+  await warteAufMehr(b, /getrennt/i, 0, 15000);
+  const extern = lies();
+  const ziel = extern.alarme.find((x) => x.schluessel === "ausgang");
+  Object.assign(ziel, { status: "beendet", beendetAm: Date.now(), beendetDurch: "hand", beleg: "Probe von aussen" });
+  fs.writeFileSync(alarmDatei, JSON.stringify(extern));
+  const zahl = offene().find((x) => x.schluessel === "socket").anzahl;
+  s4 = starteSpiel(rfa, baueSave({ identifier: FREMD, playtime: 13 * MIN, port: rfa }));
+  await warteBis(() => (offene().find((x) => x.schluessel === "socket") || {}).anzahl > zahl, 20000);
+  await schlaf(300);
+  const l4b = lies();
+  pruefe("von aussen beendeter Alarm wird abgeschlossen wie ein eigener (Protokoll)",
+    await warteBis(() => b.zeilen.some((z) => /Alarm beendet \(Ausgang blockiert.*durch hand/.test(z)), 5000));
+  pruefe("von aussen beendeter Alarm bleibt beendet, wenn die Bruecke danach schreibt",
+    l4b.alarme.find((x) => x.schluessel === "ausgang").status === "beendet"
+      && l4b.alarme.find((x) => x.schluessel === "socket" && x.status === "offen").anzahl > zahl);
+  s4.schliessen();
   b.proc.kill();
   await b.exit;
 

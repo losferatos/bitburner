@@ -1009,21 +1009,59 @@ async function alarm(titel, text, quelle = "sonst") {
 // aus "## Sofort" (tools/liste.js --erledigen -> ERLEDIGT.md).
 const ALARME_DATEI = path.join(DATA_DIR, "alarme.json");
 let alarmListe = null;
+let alarmStand = null;
 let alarmKette = Promise.resolve();
+
+/** Aenderungsstempel von alarme.json, null wenn sie fehlt. */
+async function alarmStempel() {
+  return stat(ALARME_DATEI).then((s) => s.mtimeMs + ":" + s.size, () => null);
+}
+
+/**
+ * HAT EIN WERKZEUG DIE LISTE GEAENDERT? DANN GILT DIE PLATTE (30.12.2026).
+ *
+ * `tools/alarme.js --beende` schreibt alarme.json, die Bruecke hielt aber
+ * ihre Fassung vom Start im Speicher und schrieb sie beim naechsten Alarm
+ * zurueck: zwei am 29.12. mit Beleg beendete Alarme standen am 30.12. wieder
+ * offen. Fehlt die Datei, bleibt die Fassung im Speicher (Schutzalarme gehen
+ * nicht durch ein Loeschen verloren).
+ */
+async function alarmAuffrischen() {
+  if (!alarmListe) return;
+  const jetzt = await alarmStempel();
+  if (jetzt !== null && jetzt !== alarmStand) await alarmeBearbeite(() => null);
+}
 
 /** Alle Zugriffe nacheinander: einmal laden, aendern, speichern. */
 function alarmeBearbeite(aendere) {
   const lauf = alarmKette.then(async () => {
-    if (!alarmListe) {
+    const stempel = await alarmStempel();
+    if (!alarmListe || (stempel !== null && stempel !== alarmStand)) {
       const r = await AL.lade(ALARME_DATEI);
       // Unlesbar ohne Sicherheitskopie: NICHT mit leerer Liste weitermachen -
       // der naechste Schreibvorgang loeschte offene Schutzalarme.
-      if (r.kaputt && !r.beiseite) throw new Error("alarme.json " + r.kaputt);
+      // Steht eine gute Fassung im Speicher, wird mit ihr weitergearbeitet -
+      // ein kurz gesperrtes Lesen darf keinen Schutzalarm verschlucken.
+      if (r.kaputt && !r.beiseite && !alarmListe) throw new Error("alarme.json " + r.kaputt);
       if (r.kaputt) log("error", "alarme.json " + r.kaputt + " - beiseitegelegt: " + r.beiseite);
-      alarmListe = r.liste;
+      // Ungueltig, waehrend eine gute Fassung im Speicher steht: die behalten.
+      if (!r.kaputt || !alarmListe) {
+        // Von einem Werkzeug beendet: derselbe Abschluss wie nach einer eigenen
+        // Messung (Einzelplatz state.alarm, Zeile in "## Sofort").
+        const open = new Set((alarmListe ? alarmListe.alarme : [])
+          .filter((a) => a.status === "offen").map((a) => a.id));
+        const closed = r.liste.alarme.filter((a) => a.status === "beendet" && open.has(a.id)
+          && !r.liste.alarme.some((b) => b.id === a.id && b.status === "offen"));
+        alarmListe = r.liste;
+        if (closed.length) void alarmBeendet(closed);
+      }
+      if (!r.kaputt || r.beiseite) alarmStand = stempel;
     }
     const ergebnis = await aendere(alarmListe);
-    if (ergebnis && ergebnis.speichern) await AL.speichere(ALARME_DATEI, alarmListe);
+    if (ergebnis && ergebnis.speichern) {
+      await AL.speichere(ALARME_DATEI, alarmListe);
+      alarmStand = await alarmStempel();
+    }
     return ergebnis ? ergebnis.wert : undefined;
   });
   alarmKette = lauf.catch(() => {});
@@ -1131,6 +1169,7 @@ async function alarmVerfall() {
  * schliesst.
  */
 async function alarmPflege(jetzt) {
+  await alarmAuffrischen().catch((err) => log("warn", "alarme.json auffrischen: " + err.message));
   if (state.connected) await alarmMessung("tab-verbunden", "Spiel verbunden seit " + state.connectedSince);
   if (state.connected && state.lastTelemetryAt) {
     const alter = jetzt - new Date(state.lastTelemetryAt).getTime();

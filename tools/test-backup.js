@@ -298,6 +298,37 @@ console.log("-- Rotation --");
   pruefe("pre-install UNANGETASTET", zaehle("pre-install") === 4, "erhalten " + zaehle("pre-install"));
   pruefe("emergency UNANGETASTET", zaehle("emergency") === 3, "erhalten " + zaehle("emergency"));
 
+  // DAS BUDGET ZAEHLT NUR RAEUMBARES (30.12.2026). Am Spielstand gemessen: die
+  // nie geloeschten Dateien lagen allein ueber dem Budget, und jede Rotation
+  // loeschte alle uebrigen - auch die eben geschriebene.
+  const vor = { hourly: zaehle("hourly"), connect: zaehle("connect") };
+  rotiere(tmp, "LIVE_", 1e9);
+  for (const a of ["pre-jump", "pre-install"]) {
+    for (const f of da.filter((x) => x.endsWith("_" + a + ".json.gz"))) {
+      fs.writeFileSync(path.join(tmp, f), Buffer.alloc(300000));
+    }
+  }
+  const raeumbar = da.filter((f) => /_(hourly|connect|race|manual|pre-hotswap)\.json/.test(f))
+    .reduce((s, f) => s + fs.statSync(path.join(tmp, f)).size, 0);
+  rotiere(tmp, "LIVE_", raeumbar + 1000);
+  const danach = fs.readdirSync(tmp);
+  const zaehleIn = (liste, a) => liste.filter((f) => f.endsWith("_" + a + ".json.gz")).length;
+  pruefe("grosse pre-*-Dateien verdraengen keine Stundensicherung",
+    zaehleIn(danach, "hourly") === vor.hourly && zaehleIn(danach, "connect") === vor.connect,
+    "hourly " + zaehleIn(danach, "hourly") + " connect " + zaehleIn(danach, "connect"));
+  // Uhr zurueckgestellt: die eben geschriebene Datei ist NICHT die juengste.
+  const fresh = "LIVE_197f4d61481686_BN10L2_2026-09-01T00-00_pre-hotswap.json.gz";
+  fs.writeFileSync(path.join(tmp, fresh), inhalt);
+  fs.utimesSync(path.join(tmp, fresh), new Date(1e12), new Date(1e12));
+  rotiere(tmp, "LIVE_", 1, fresh);
+  pruefe("die eben geschriebene Datei bleibt, auch wenn ihre mtime alt ist", fs.existsSync(path.join(tmp, fresh)));
+  rotiere(tmp, "LIVE_", 1);
+  const eng = fs.readdirSync(tmp);
+  pruefe("Budget gesprengt: die juengste raeumbare Sicherung bleibt",
+    eng.filter((f) => /_(hourly|connect|race|manual|pre-hotswap)\.json/.test(f)).length === 1, String(eng.length));
+  pruefe("Budget gesprengt: pre-* und emergency bleiben alle",
+    zaehleIn(eng, "pre-jump") === 5 && zaehleIn(eng, "pre-install") === 4 && zaehleIn(eng, "emergency") === 3);
+
   const alter = alterJuengsteMin(tmp, "LIVE_");
   pruefe("alterJuengsteMin liefert eine Zahl", typeof alter === "number" && alter >= 0);
   pruefe("alterJuengsteMin ist null bei leerem Ort", alterJuengsteMin(path.join(tmp, "gibtsnicht")) === null);

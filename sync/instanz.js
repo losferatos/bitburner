@@ -289,7 +289,11 @@ export const ANLAESSE = {
   manual: 30,
 };
 
-/** Budget je Ablageort in Byte. Beim Ueberschreiten zuerst pre-hotswap, dann connect. */
+/**
+ * Budget je Ablageort in Byte. Beim Ueberschreiten zuerst pre-hotswap, dann connect.
+ * Es gilt nur fuer die raeumbaren Anlaesse (RAEUM_REIHENFOLGE); die nie
+ * geloeschten (pre-install, pre-jump, emergency) zaehlen seit 30.12.2026 nicht mit.
+ */
 /**
  * 300 statt 150 MB, seit es den Anlass `race` gibt. Gemessene Dateigroesse
  * 662 KB; 144 Rennsicherungen wiegen 96 MB, und die duerfen die 48
@@ -297,7 +301,10 @@ export const ANLAESSE = {
  * Deckel aus ANLAESSE zwar nicht mehr zum Zug, das Budget aber schon, und
  * der Befund waere derselbe mit einem anderen Namen.
  */
-export const BACKUP_BUDGET_BYTES = 300 * 1024 * 1024;
+// 600 statt 300 MB (30.12.2026): eine Datei wiegt heute 1,5 bis 1,9 MB, die
+// vollen Deckel zusammen bis ~480 MB. Mit 300 MB raeumte ein Zweit-Tab-Alarm
+// (144 race) alle pre-hotswap und connect weg.
+export const BACKUP_BUDGET_BYTES = 600 * 1024 * 1024;
 /**
  * `race` steht VOR `manual` und `hourly`: die Rennsicherungen sind die
  * zahlreichsten und einzeln die am wenigsten wertvollen (fuenf Minuten

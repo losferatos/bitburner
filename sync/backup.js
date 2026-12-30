@@ -353,7 +353,7 @@ function anlassVon(name) {
  * und "662 KB je Datei bei dutzenden Nachschueben je Bautag" gegenseitig aus.
  * pre-jump, pre-install und emergency werden nie geloescht.
  */
-export function rotiere(ort, praefix = "LIVE_") {
+export function rotiere(ort, praefix = "LIVE_", budgetBytes = BACKUP_BUDGET_BYTES, keep = null) {
   if (!fs.existsSync(ort)) return [];
   const geloescht = [];
 
@@ -371,18 +371,31 @@ export function rotiere(ort, praefix = "LIVE_") {
     const dieser = dateien.filter((d) => d.anlass === anlass);
     const zuviel = dieser.length - deckel;
     for (let i = 0; i < zuviel; i++) {
+      if (dieser[i].f === keep) continue;
       fs.unlinkSync(path.join(ort, dieser[i].f));
       geloescht.push(dieser[i].f);
     }
   }
 
   // 2. Budget je Ort - in der festgelegten Reihenfolge, nie pre-jump/pre-install
-  const rest = listen();
+  //
+  // GEZAEHLT WIRD NUR, WAS GERAEUMT WERDEN DARF (30.12.2026). Vorher zaehlten
+  // die nie geloeschten Anlaesse mit: 210 pre-install/pre-jump wogen 334 MB
+  // bei 300 MB Budget, und damit loeschte jede Rotation ALLE uebrigen
+  // Sicherungen - auch die eben geschriebene. Die Bruecke meldete stuendlich
+  // "gruen", auf der Platte lag nichts juenger als der letzte Einbau.
+  //
+  // Dazu bleibt die juengste raeumbare Sicherung immer liegen, auch wenn sie
+  // allein das Budget sprengt - und namentlich die eben geschriebene (`keep`):
+  // nach einer zurueckgestellten Uhr ist sie nicht die mit der juengsten mtime.
+  const rest = listen().filter((d) => RAEUM_REIHENFOLGE.includes(d.anlass));
+  const newest = rest.length ? rest[rest.length - 1].f : null;
   let summe = rest.reduce((s, d) => s + d.stat.size, 0);
   for (const anlass of RAEUM_REIHENFOLGE) {
-    if (summe <= BACKUP_BUDGET_BYTES) break;
+    if (summe <= budgetBytes) break;
     for (const d of rest.filter((x) => x.anlass === anlass)) {
-      if (summe <= BACKUP_BUDGET_BYTES) break;
+      if (summe <= budgetBytes) break;
+      if (d.f === newest || d.f === keep) continue;
       const p = path.join(ort, d.f);
       if (!fs.existsSync(p)) continue;
       fs.unlinkSync(p);
@@ -482,7 +495,15 @@ export async function sichere(opt) {
     };
     for (const ort of [primaer, spiegel].filter(Boolean)) schreibeIndexZeile(ort, eintrag);
     for (const ort of [primaer, spiegel].filter(Boolean)) {
-      geloescht.push(...rotiere(ort, epochenPraefix));
+      geloescht.push(...rotiere(ort, epochenPraefix, BACKUP_BUDGET_BYTES, name));
+    }
+    // GRUEN HEISST: DIE DATEI LIEGT NOCH DA. Geprueft NACH der Rotation -
+    // am 30.12.2026 loeschte sie die eben geschriebene Datei, und das Urteil
+    // blieb gruen.
+    const missing = orte.filter((p) => !fs.existsSync(p));
+    if (missing.length) {
+      urteil.ok = false;
+      urteil.gruende.push("nach der Rotation nicht mehr vorhanden: " + missing.join(", "));
     }
   }
 

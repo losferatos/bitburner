@@ -57,6 +57,57 @@
  */
 export const KAMPFZIEL_STANDARD = 100;
 
+/**
+ * KAMPFWERT-AUFBAU BEI KLEINEM RANG (30.12.2026, BN7.1).
+ *
+ * Mit Kampfwerten um 100 trafen Raids in BN7 zu 7 bis 11 % (Break-even 7,0 %):
+ * nach 12,9 h standen 41 Treffer gegen 366 Fehlschlaege, und jeder Fehlschlag
+ * kostet die Stadt 0,5 bis 1 % Bevoelkerung - also die Chance aller spaeteren.
+ * Simuliert ueber ganze Laeufe (geeicht: Modell 43/359, Raid Stufe 7,9, echt
+ * 41/366, Stufe 8): Ziel 180 statt 100 spart bei frischem Knoteneintritt 4 bis
+ * 6 h bis Rang 1.000, nach einem spaeteren Einbau rund 1 h. Was davon bis zum
+ * Knotenende bleibt, ist nicht belegt (Modell traegt bis etwa h26).
+ * Bei Rangfaktor 1 bleibt fast nichts, mit halber Gym-Erfahrung (BN4) kostet
+ * es 0,6 h - deshalb nur bis BUILD_UP_RANK_MULT_MAX. Praktisch wirkt die Regel
+ * nur in BN7: in BN10, 13 und 14 sperrt BUILD_UP_EXP_MAX wegen der kleinen
+ * Stufenfaktoren. Ueber Rang 4.000 gilt das alte Ziel.
+ */
+export const BUILD_UP_TARGET = 180;
+export const BUILD_UP_RANK_MAX = 4000;
+export const BUILD_UP_RANK_MULT_MAX = 0.8;
+/** Mehr Erfahrung je Wert darf das Ziel nicht kosten (BN7 zum Start: 21.500). */
+export const BUILD_UP_EXP_MAX = 40000;
+
+/**
+ * Soll die Figur vor der Bladeburner-Arbeit noch ins Gym? Rein gerechnet.
+ *
+ * Der wirksame Multiplikator kommt aus Wert und Erfahrung selbst
+ * (Wert = m * (32 * ln(exp + 534,6) - 200)), er enthaelt damit auch den des
+ * BitNodes. Kostet ein Wert mehr als BUILD_UP_EXP_MAX, bleibt alles beim Alten:
+ * die Erfahrung waechst exponentiell mit dem Ziel, bei halbem Multiplikator
+ * waeren es Tage.
+ * @param {{skills: object, exp: object}} player ns.getPlayer()
+ * @param {number} rank Bladeburner-Rang
+ * @param {number} rankMult BladeburnerRank des BitNodes
+ */
+export function needsBuildUp(player, rank, rankMult) {
+  if (!(rankMult <= BUILD_UP_RANK_MULT_MAX)) return false;
+  if (!Number.isFinite(rank) || rank >= BUILD_UP_RANK_MAX) return false;
+  if (!player || !player.skills || !player.exp) return false;
+  let below = false;
+  for (const name of ["strength", "defense", "dexterity", "agility"]) {
+    const level = Number(player.skills[name]);
+    const exp = Number(player.exp[name]);
+    if (!Number.isFinite(level) || !Number.isFinite(exp)) return false;
+    if (level >= BUILD_UP_TARGET) continue;
+    const mult = level / (32 * Math.log(exp + 534.6) - 200);
+    if (!(mult > 0) || !Number.isFinite(mult)) return false;
+    if (Math.exp((BUILD_UP_TARGET / mult + 200) / 32) - 534.6 > BUILD_UP_EXP_MAX) return false;
+    below = true;
+  }
+  return below;
+}
+
 /** Rangfolge: kleiner gewinnt. */
 export const PRIO = {
   deadlock: 0,      // Sprosse 0, Konto negativ - schlaegt alles

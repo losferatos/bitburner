@@ -190,7 +190,7 @@ console.log("-- Nachbesserung Skeptiker (TTL, Gym, gemeinsames Ziel) --");
     gate({ [M]: "1", [BJ]: "{}", [BT]: JSON.stringify({ ziel: 50 }) }, { ...hoch, agility: 99 }) === false);
 
   pruefe("blade.js meldet gymWunsch in blade.json und setzt es am Gym-Zweig",
-    bl2.includes("      gymWunsch,\n") && /!lohntSich\) \{\s*gymWunsch = true;/.test(bl2));
+    bl2.includes("      gymWunsch,\n") && /\(!lohntSich \|\| buildUp\)\) \{\s*gymWunsch = true;/.test(bl2));
   pruefe("blade.js, bbtrain.js und bn4rep.js teilen KAMPFZIEL_STANDARD",
     bl2.includes("BBTRAIN_ZIEL = KAMPFZIEL_STANDARD") && bt.includes("|| KAMPFZIEL_STANDARD") && brep.includes("KAMPFZIEL_STANDARD"));
   pruefe("gymGreifen loest parallele Faktions-/Firmenarbeit mit Simulacrum ab",

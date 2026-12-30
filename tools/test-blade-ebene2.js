@@ -172,6 +172,14 @@ async function fahre(o = {}) {
   return m;
 }
 
+/** Kampfwerte samt passender Erfahrung bei Multiplikator m. */
+function combat(level, m = 1.5) {
+  const names = ["strength", "defense", "dexterity", "agility"];
+  const exp = Math.exp((level / m + 200) / 32) - 534.6;
+  return { skills: Object.fromEntries(names.map((n) => [n, level])),
+    exp: Object.fromEntries(names.map((n) => [n, exp])) };
+}
+
 /** Welche Aktionen hat das Gewerk gestartet? */
 function gestartet(m) {
   return m.zustand.blade.gestartet.map((g) => g.typ + "/" + g.name);
@@ -749,6 +757,42 @@ console.log("-- Stadtwahl: aus der ausgebrannten Stadt wird gewechselt --");
     je: { "Sector-12": { chaos: 10, comms: 60, pop: 0 } } } });
   pruefe("popEst 0 hier - jede bewohnte Stadt gewinnt", wechsel(leer).length >= 1,
     "gereist: " + JSON.stringify(leer.zustand.blade.gereist));
+}
+
+// ---------------------------------------------------------------------------
+// AUFBAU BEI KLEINEM RANG (30.12.2026): in Knoten mit gekuerztem Rang erst auf
+// 180 ins Gym, bevor Raids mit 7-11 % Chance die Bevoelkerung aufbrauchen.
+// ---------------------------------------------------------------------------
+console.log("");
+console.log("-- Kampfwert-Aufbau bei kleinem Rang --");
+{
+  const inGym = (m) => !!(m.zustand.arbeit && m.zustand.arbeit.type === "CLASS");
+  const low = { rang: 500, bnMult: { BladeburnerRank: 0.6 }, ...combat(120) };
+  pruefe("BN7, Rang 500, Werte 120: Gym statt Raid", inGym(await fahre(low)));
+  // Ein Raid laeuft bei Rang 5.000, dann faellt der Rang: der Abschnitt endet
+  // mit dem Wechsel ins Gym und laeuft nicht darueber hinweg.
+  {
+    const old = { von: W0 - 600000, aktion: "Operations/Raid", grund: "Operation", rang: 480, ausdauer: 90, bis: W0 - 1000, rangBis: 500 };
+    const m = await fahre({ ...low, runden: 8, dateien: { "data/bladeoffen.txt": JSON.stringify(old) } });
+    const log = String(m.zustand.dateien.home["data/aktionen.txt"] || "");
+    const rows = log.split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    pruefe("  kein Raid-Abschnitt laeuft ueber das Gym", rows.every((r) => r.aktion !== "Operations/Raid" || r.bis <= W0),
+      rows.length + " Abschnitt(e)");
+  }
+  pruefe("  Rang 5.000: kein Aufbau", !inGym(await fahre({ ...low, rang: 5000 })));
+  pruefe("  Werte 185: kein Aufbau", !inGym(await fahre({ ...low, ...combat(185) })));
+  pruefe("  normaler Knoten (Rangfaktor 1): kein Aufbau", !inGym(await fahre({ ...low, bnMult: { BladeburnerRank: 1 } })));
+  pruefe("  halber Multiplikator (180 kostet Tage): kein Aufbau", !inGym(await fahre({ ...low, ...combat(120, 0.75) })));
+  pruefe("  mit Simulacrum: kein Aufbau", !inGym(await fahre({ ...low, dateien: { "data/simulacrum.txt": "1" } })));
+  const poor = await fahre({ ...low, geld: 1e6 });
+  pruefe("  Konto leer: kein Gym, aber es wird gearbeitet (niemand steht still)",
+    !inGym(poor) && gestartet(poor).length > 0, gestartet(poor).slice(0, 2).join(", "));
+  const F = await import("../src/lib/figur.js").catch(() => null);
+  if (F && F.needsBuildUp) {
+    pruefe("  kaputte Eingaben: nie Aufbau", F.needsBuildUp(null, 10, 0.6) === false
+      && F.needsBuildUp({ skills: {}, exp: {} }, 10, 0.6) === false
+      && F.needsBuildUp(combat(120), NaN, 0.6) === false && F.needsBuildUp(combat(120), 10, NaN) === false);
+  }
 }
 
 console.log("");

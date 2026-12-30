@@ -52,7 +52,7 @@ import { haengeAnHome, liesVonHome, nachHome } from "lib/hostdatei.js";
 // `startAction` raeumt beides weg. Der Kern ist der Schiedsrichter (Abschnitt
 // 9a in bn4net.js); hier wird nur beantragt und nachgesehen.
 import { beantrage as figBeantrage, darf as figDarf } from "lib/figurns.js";
-import { PRIO as FIG_PRIO, KAMPFZIEL_STANDARD } from "lib/figur.js";
+import { PRIO as FIG_PRIO, KAMPFZIEL_STANDARD, BUILD_UP_TARGET, needsBuildUp } from "lib/figur.js";
 
 export async function main(ns) {
   ns.disableLog("ALL");
@@ -4985,7 +4985,20 @@ export async function main(ns) {
       // einem Uebernehmer: Nicht bbtrain bekommt die Figur, sondern blade.js
       // fuehrt das Gym selbst (`gymGreifen()` oben). Damit kann der Fall von
       // 07:49 nicht wiederkehren, in dem beide Skripte gewichen sind.
-      if (tiefstand >= BBTRAIN_ZIEL && !lohntSich) {
+      // AUFBAU BEI KLEINEM RANG (30.12.2026, Zahlen an needsBuildUp): dieselbe
+      // Bauart, dieser Motor fuehrt das Gym selbst. Geht es nicht (Konto leer,
+      // fremde Arbeit), laeuft unten die normale Auswahl weiter - es weicht
+      // niemand jemandem, der nicht uebernimmt. Mit Simulacrum laeuft das Gym
+      // neben der Aktion, dann gibt es nichts zu verschieben.
+      // Der Aufbau geht bewusst vor `lohntSich` (Chaos, Field Analysis, Black
+      // Op): er dauert 1 bis 2 h, das Gym braucht kein ruhiges Chaos, und unter
+      // Wert 180 liegt keine Black Op ueber ihrer Schwelle von 0,90.
+      let buildUp = false;
+      try {
+        buildUp = tiefstand >= BBTRAIN_ZIEL && !ns.fileExists("data/simulacrum.txt", "home")
+          && needsBuildUp(ns.getPlayer(), ns.bladeburner.getRank(), BB_RANK_MULT);
+      } catch { buildUp = false; }
+      if (tiefstand >= BBTRAIN_ZIEL && (!lohntSich || buildUp)) {
         gymWunsch = true;
         // IM GYM LAEUFT `waehle()` NICHT - ZWEI SEINER NEBENAUFGABEN DESHALB
         // AUCH HIER (Skeptiker 03.10.2026, seit dem Gym-Zweig vom 28.08. offen):
@@ -5008,7 +5021,14 @@ export async function main(ns) {
           // wie im Anlauf, damit S2 nicht nach 45 min den Rang anmahnt.
           weichtTraining = true;
           gymSeit = gymVorher ?? Date.now();
-          meldeLage("Gym/" + wert, "nichts ueber Schwelle, Powerhouse statt"
+          // Den offenen Abschnitt schliessen (30.12.2026), wie beim Graft-Riegel:
+          // sonst liefe der letzte Raid im Protokoll ueber Stunden Gym weiter
+          // und verfaelschte die gemessene Rate je Aktion (tools/ratencheck.js).
+          try { schliesseAbschnitt(ns.bladeburner.getRank()); } catch { /* egal */ }
+          abschnitt = null;
+          meldeLage("Gym/" + wert, buildUp
+            ? "Aufbau auf " + BUILD_UP_TARGET + " bei kleinem Rang (Tiefstand " + tiefstand + ")"
+            : "nichts ueber Schwelle, Powerhouse statt"
             + " Bladeburner-Training (Tiefstand " + tiefstand + ")");
           await ns.sleep(30000);
           continue;

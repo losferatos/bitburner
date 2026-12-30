@@ -1,0 +1,7 @@
+import fs from "node:fs";import {sim,q} from "./mc.mjs";import {fromSave} from "./from.mjs";
+const d="C:/Users/erche/Desktop/claude_projecto/bitburner/backups/lauf1/";const L=process.argv[2];
+const F=fs.readdirSync(d).filter(f=>f.includes("BN7"+L)&&/pre-install/.test(f)).sort().map(f=>fromSave(d+f));
+for(let i=0;i+1<F.length&&F[i].h<40;i++){const a=F[i],b=F[i+1];const N=60,R=[];const dh=b.h-a.h;
+ for(let k=0;k<N;k++)R.push(sim({start:a.start,...a.extra,installs:[{t:0,mult:b.extra.mult,xm:b.extra.xm,bsm:b.extra.bsm/a.extra.bsm}],seed:k+1,marks:[dh]}));
+ const m=(f)=>(R.reduce((x,y)=>x+f(y),0)/N);const da=a.start.act.Raid,db=b.start.act.Raid;const key=Object.keys(R[0]).find(k=>k[0]==="h");
+ console.log(L,`h${a.h.toFixed(1)}->${b.h.toFixed(1)} Rang echt ${Math.round(a.start.rank)}->${Math.round(b.start.rank)} Modell ${[.1,.5,.9].map(z=>q(R.map(x=>x[key]),z)).join("/")} | Raids echt ${db.s-da.s}/${db.f-da.f} Modell ${(m(x=>x.end.act.Raid.s)-da.s).toFixed(0)}/${(m(x=>x.end.act.Raid.f)-da.f).toFixed(0)} | agi-Exp echt ${(b.start.exp.agi/1e3).toFixed(0)}k Modell ${(m(x=>x.end.exp.agi)/1e3).toFixed(0)}k str echt ${(b.start.exp.str/1e3).toFixed(0)}k Modell ${(m(x=>x.end.exp.str)/1e3).toFixed(0)}k | Pop echt ${(b.start.city.reduce((s,c)=>s+c.pop,0)/1e9).toFixed(1)} Modell ${(m(x=>x.end.city.reduce((s,c)=>s+c.pop,0))/1e9).toFixed(1)} | raidSP ${a.raidSp.toFixed(2)}->${b.raidSp.toFixed(2)} dexMult ${b.extra.mult.dex.toFixed(2)}`);}

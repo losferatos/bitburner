@@ -300,11 +300,11 @@
   "singKosten41": 80,
   "dom": 0,
   "err": null,
-  "bytes": 303863,
-  "lines": 5348,
-  "sha256": "3145c18702b6c13cb201440032c97b65e1e34871daab8cd92880d8d832465c91",
-  "gemessenAm": "2026-12-23T05:52:56.103Z",
-  "quelle": "calculateRam ueber die Bruecke 23.12. (SF4.3), SF4.1-Wert unveraendert laut tools/ram.js"
+  "bytes": 305243,
+  "lines": 5466,
+  "sha256": "9479834a4795ba0147f82b6782597f940ffe419a974b03fb7e45f4f9f8723a19",
+  "gemessenAm": "2026-12-30T20:02:57.138Z",
+  "quelle": "calculateRam ueber die Bruecke 30.12. (SF4.3): 100,35 vor und nach der Aenderung, SF4.1-Wert unveraendert"
  },
  {
   "file": "augcount.js",

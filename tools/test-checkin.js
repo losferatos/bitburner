@@ -143,6 +143,10 @@ console.log("\n=== 2. checkin.js gegen Mock-Bruecke ===\n");
 function mockBruecke(dateien) {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x");
+    if (u.pathname === "/api/state") {
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify(dateien["/api/state"] || {}));
+    }
     const name = u.searchParams.get("filename");
     const inhalt = Object.prototype.hasOwnProperty.call(dateien, name) ? dateien[name] : null;
     res.setHeader("content-type", "application/json");
@@ -228,6 +232,25 @@ pruefe("C: Normalfall -> einbau KEIN", C.j && C.j.einbau && C.j.einbau.zustand =
 
 const D = await lauf({});
 pruefe("D: ohne jede Telemetrie weiter BLIND und KEIN einbau-Feld (alter Pfad)", D.j && D.j.urteil === "BLIND" && !("einbau" in D.j), (D.err || D.out).slice(0, 200));
+
+// E/F (30.12.2026): das Sicherungsalter steht auch dort, wo main() vor dem
+// Rang-Zweig zurueckkehrt. Am 29.12. fehlte es im ANLAUF, und vier Tage ohne
+// Stundensicherung fielen beim Besuch nicht auf.
+const backupLine = (r) => (r.j ? r.j.zeilen : []).findIndex((z) => /^Bruecke: Instanz LIVE, juengste Sicherung 287 min alt - ZU ALT/.test(z));
+const early = (verfahren, knoten) => ({
+  "data/ausgang.json": { zeit: jetzt, knoten, verfahren, lauf: { node: knoten, level: 1, verfahren }, ziel: { node: 7, level: 2 }, offen: false, status: "keine Division", letzterStart: 0 },
+  "data/verfahren.txt": verfahren + " " + knoten + " 1",
+  "data/bn4net.json": { zeit: jetzt, gerootet: 29, netz: 71, runde: 41, geld: 3e6 },
+  "/api/state": { instance: "LIVE", backupAgeMin: 287.2, alarm: null, sicherungAusfaelle: [] },
+});
+const E = await lauf(early("V2", 7));
+pruefe("E: ANLAUF nennt das Sicherungsalter, vor der URTEIL-Zeile",
+  E.j && E.j.urteil === "ANLAUF" && backupLine(E) >= 0 && /^URTEIL:/.test(E.j.zeilen[E.j.zeilen.length - 1]),
+  E.j ? E.j.urteil + " | " + E.j.zeilen.join(" | ").slice(0, 500) : E.err.slice(0, 300));
+const F = await lauf(early("V1", 5));
+pruefe("F: HACKINGWEG nennt das Sicherungsalter",
+  F.j && F.j.urteil === "HACKINGWEG" && backupLine(F) >= 0,
+  F.j ? F.j.urteil + " | " + F.j.zeilen.join(" | ").slice(0, 500) : F.err.slice(0, 300));
 
 console.log("\n=== " + gruen + " gruen, " + rot + " rot ===\n");
 process.exit(rot ? 1 : 0);

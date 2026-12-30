@@ -196,6 +196,37 @@ function liesStand() {
   try { return JSON.parse(fs.readFileSync(STAND_DATEI, "utf8")); } catch { return { punkte: [] }; }
 }
 
+/**
+ * DIE BRUECKENZEILE (30.12.2026 aus dem Rang-Zweig herausgezogen).
+ *
+ * Sie stand nur dort. Im ANLAUF und im HACKINGWEG kehrt main() vorher zurueck -
+ * am 29.12. blieb deshalb unbemerkt, dass seit dem 26.12. keine
+ * Stundensicherung mehr liegen blieb. Rueckgabe { line, state }; state ist
+ * /api/state, null wenn die Bruecke nicht antwortet.
+ */
+async function bridgeLine() {
+  try {
+    const r = await fetch(new URL("/api/state", BRIDGE));
+    const state = await r.json();
+    const age = state.backupAgeMin;
+    const parts = ["Instanz " + state.instance];
+    if (Number.isFinite(age)) {
+      parts.push("juengste Sicherung " + age.toFixed(0) + " min alt" + (age > 90 ? " - ZU ALT" : ""));
+    } else {
+      parts.push("Sicherungsalter unbekannt");
+    }
+    if (state.alarm) parts.push("ALARM: " + (state.alarm.titel || state.alarm));
+    // Wiederkehrende Sicherungsausfaelle bleiben sichtbar, auch wenn der
+    // Alarm mit der naechsten gruenen Sicherung erlischt (bridge.js alarm()).
+    if (Array.isArray(state.sicherungAusfaelle) && state.sicherungAusfaelle.length) {
+      parts.push("Sicherungsausfaelle 24 h: " + state.sicherungAusfaelle.length);
+    }
+    return { line: "Bruecke: " + parts.join(", "), state };
+  } catch {
+    return { line: "Bruecke: Zustand nicht lesbar, Sicherungsalter unbekannt", state: null };
+  }
+}
+
 async function main() {
   const zeilen = [];
   const sag = (t) => zeilen.push(t);
@@ -551,6 +582,7 @@ async function main() {
     } else {
       sag("FERTIG VORAUSSICHTLICH: noch nicht schaetzbar - " + (v1Grund || "keine Referenz") + ".");
     }
+    sag((await bridgeLine()).line);
     const u = bericht.hilfe ? "HILFE" : bericht.ausgangFehlt ? "AUSGANG FEHLT" : "HACKINGWEG";
     sag("URTEIL: " + u);
     return ausgeben(zeilen, { ...bericht, urteil: u });
@@ -590,6 +622,7 @@ async function main() {
         }
       }
     } catch { /* ohne kpi.json kein Vergleich */ }
+    sag((await bridgeLine()).line);
     const u = bericht.hilfe ? "HILFE" : bericht.ausgangFehlt ? "AUSGANG FEHLT" : anlaufSteht ? "STEHT" : "ANLAUF";
     sag("URTEIL: " + u);
     return ausgeben(zeilen, { ...bericht, urteil: u });
@@ -1034,23 +1067,8 @@ async function main() {
     // Die Bruecke und die Sicherungen. Beides liest sich am besten aus ihrem
     // eigenen Zustand, nicht aus dem Spiel - deshalb ueber /api/state.
     try {
-      const r = await fetch(new URL("/api/state", BRIDGE));
-      const st = await r.json();
-      const alter = st.backupAgeMin;
-      const zeilenteile = ["Instanz " + st.instance];
-      if (Number.isFinite(alter)) {
-        zeilenteile.push("juengste Sicherung " + alter.toFixed(0) + " min alt"
-          + (alter > 90 ? " - ZU ALT" : ""));
-      } else {
-        zeilenteile.push("Sicherungsalter unbekannt");
-      }
-      if (st.alarm) zeilenteile.push("ALARM: " + (st.alarm.titel || st.alarm));
-      // Wiederkehrende Sicherungsausfaelle bleiben sichtbar, auch wenn der
-      // Alarm mit der naechsten gruenen Sicherung erlischt (bridge.js alarm()).
-      if (Array.isArray(st.sicherungAusfaelle) && st.sicherungAusfaelle.length) {
-        zeilenteile.push("Sicherungsausfaelle 24 h: " + st.sicherungAusfaelle.length);
-      }
-      sag("Bruecke: " + zeilenteile.join(", "));
+      const { line, state: st } = await bridgeLine();
+      sag(line);
 
       // MANUAL_ACTIONS - die einzige Abnahmezahl, die AUSSERHALB des Spiels
       // entsteht. Der Kern kann sie nicht kennen: fuer ihn sieht ein Hot-Swap

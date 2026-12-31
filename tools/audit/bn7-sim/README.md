@@ -29,3 +29,14 @@ Raids faehrt. Richtig trifft das Modell die Erfolgsformel (Operation Typhoon
 0,1242 gegen 0,1246 im Spiel) und den Vertragsertrag (65 bis 75 je Stunde gegen
 78 bis 81 inklusive Sleeves). Ob die 15 % Glueck waren (1,9 Sigma) oder ob dem
 Modell etwas fehlt, ist offen.
+
+## Nachtrag 31.12.2026 abends: Lebenspunkte und Geld nach dem Einbau
+
+`mc.mjs` kennt jetzt `hpMode` ("kammer" = Bot heute, "krank" = unter 10 Mio
+Krankenhaus ab 50 % HP, "nie") und `free` (Aufbau per Gratis-Training statt Gym).
+Ohne diese Schalter rechnet es unveraendert (tgt.mjs bn7 180 zeichengleich).
+
+- `node tools/audit/bn7-sim/hp.mjs <Sicherung nach dem Einbau> 400 <Konto>`
+
+Noch NICHT geeicht: Stand h38,9 / Rang 4.662 liegt hinter dem Bereich, fuer den
+das Modell gilt, und die Sleeves, die am selben Vertragsvorrat ziehen, fehlen.

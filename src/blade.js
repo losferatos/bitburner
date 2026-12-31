@@ -52,7 +52,8 @@ import { haengeAnHome, liesVonHome, nachHome } from "lib/hostdatei.js";
 // `startAction` raeumt beides weg. Der Kern ist der Schiedsrichter (Abschnitt
 // 9a in bn4net.js); hier wird nur beantragt und nachgesehen.
 import { beantrage as figBeantrage, darf as figDarf } from "lib/figurns.js";
-import { PRIO as FIG_PRIO, KAMPFZIEL_STANDARD, BUILD_UP_TARGET, needsBuildUp } from "lib/figur.js";
+import { PRIO as FIG_PRIO, KAMPFZIEL_STANDARD, BUILD_UP_TARGET, needsBuildUp,
+  staminaRegenPerMin } from "lib/figur.js";
 
 export async function main(ns) {
   ns.disableLog("ALL");
@@ -1869,6 +1870,9 @@ export async function main(ns) {
       spielzeit,
       aktion, grund,
       stufe, dauer,
+      // Erholung je Minute und woher sie kommt (measured/formula), 31.12.2026.
+      staminaRegen: (() => { const r = regenNow(); return r.value === null ? null
+        : { perMin: +r.value.toFixed(2), source: r.source }; })(),
       chaos: Number.isFinite(chaosStand) ? +chaosStand.toFixed(2) : null,
       // Chaos JETZT, unabhaengig davon, ob waehle() lief (12.10.2026).
       // `chaos` oben stammt aus chaosMessen() und bleibt in den Gym-, Graft-
@@ -2087,6 +2091,31 @@ export async function main(ns) {
   // kostenAktualisieren(); null = unbekannt oder nicht bindend.
   let regenR = null;
   let regenMax = NaN;   // maxStamina zum Zeitpunkt der Messung
+  // DIE SPIELFORMEL GILT, DIE MESSUNG IST NUR RUECKFALL (31.12.2026).
+  // `regenR` lebt nur im Skript. Nach jedem Neustart fehlte es, bis wieder
+  // 5 min Kammer im Protokoll standen, und beste() rechnete Vertraege mit
+  // Arbeitsanteil 1.
+  // Beleg BN7.1, 31.12.: Der Waechter beendete blade.js um 00:53 mitten in
+  // einer Raid-Phase, danach "Vertrag (Ertrag 2,57 vor Operation Raid 2,18)"
+  // und 22 min Vertraege und Kammer; Tracking verbraucht 5,1 je Minute bei
+  // 1,7 Erholung, real also rund 1,2. Erst um 01:16 lief wieder Raid.
+  // Die Messung hat keinen Vorrang (Skeptiker 31.12.): Nach dem Einbau um
+  // 03:46 zaehlte sie Kammerphasen von davor (2,04 statt 1,58), und sie
+  // teilt durch Wanduhr, das Spiel rechnet in Spielzeit - bei Bonuszeit
+  // kaeme ein Vielfaches heraus.
+  const regenNow = () => {
+    try {
+      const p = ns.getPlayer();
+      const value = staminaRegenPerMin(p.skills.agility, ns.bladeburner.getStamina()[1], {
+        evasive: ns.bladeburner.getSkillLevel("Evasive System"),
+        reaper: ns.bladeburner.getSkillLevel("Reaper"),
+        cybersEdge: ns.bladeburner.getSkillLevel("Cyber's Edge"),
+      }, p.mults.bladeburner_stamina_gain);
+      if (value !== null) return { value, source: "formula" };
+    } catch { /* dann die Messung */ }
+    if (Number.isFinite(regenR) && regenR > 0) return { value: regenR, source: "measured" };
+    return { value: null, source: null };
+  };
   const kostenAktualisieren = () => {
     // Alle fuenf Minuten reicht: Die Werte aendern sich mit dem Aktionslevel,
     // und das steigt mit jedem zehnten Erfolg.
@@ -2128,8 +2157,8 @@ export async function main(ns) {
       // die Kammerzulage (1 % maxStamina) abgezogen. NUR Phasen der letzten
       // zwei Stunden - aeltere stammen aus einer Lage mit anderer Agilitaet
       // und wuerden den Ausdauerdruck falsch ansetzen. Ohne jede Messung
-      // seit dem Skriptstart bleibt regenR null und beste() rechnet wie
-      // bisher mit Arbeitsanteil 1.
+      // seit dem Skriptstart bleibt regenR null. Seit 31.12.2026 ist der
+      // Wert nur noch Rueckfall hinter der Spielformel (regenNow).
       //
       // Nur Phasen mit Grund "Ausdauer", die nicht an maxStamina anstossen
       // (Skeptiker 11.12., Befund 2): Eine HP-Kammer laeuft lange weiter,
@@ -4035,8 +4064,8 @@ export async function main(ns) {
         // Ausdauerpunkt: Bindet die Ausdauer nicht (V <= R), ist der Anteil
         // 1 und alles bleibt beim Rang je Minute. Und der Einwand bei der
         // Diplomacy-Messung weiter unten ("Ersatzregeneration 2,3/min,
-        // zwanzigfach ueberschaetzt") trifft hier nicht: ohne frische
-        // Kammerphase gibt es kein R und damit Anteil 1, das alte Verhalten.
+        // zwanzigfach ueberschaetzt") trifft hier nicht: R kommt aus der
+        // Spielformel, ersatzweise aus der Messung (regenNow).
         const DIFF_BASIS = {
           "Tracking": [125, 1.02], "Bounty Hunter": [250, 1.04],
           "Retirement": [200, 1.03], "Investigation": [400, 1.03],
@@ -4046,13 +4075,14 @@ export async function main(ns) {
         };
         let anteil = 1;
         const db = DIFF_BASIS[name];
-        if (db && Number.isFinite(regenR) && regenR > 0 && dauerRoh > 0) {
+        const regen = db ? regenNow().value : null;
+        if (db && regen > 0 && dauerRoh > 0) {
           const diff = db[0] * Math.pow(db[1], Math.max(0, stufe - 1));
           const zeitMin = Math.max(dauerRoh, dauerMitChaos || 0) / 60000;
           const ausJeMin = 0.285 * (Math.pow(diff, 0.28) + diff / 650) / zeitMin;
           let z = 0;
           try { z = ns.bladeburner.getStamina()[1] * 0.01; } catch { z = 0; }
-          anteil = Math.min(1, (regenR + z) / (ausJeMin + z));
+          anteil = Math.min(1, (regen + z) / (ausJeMin + z));
         }
         if (ertrag > 0) ertrag *= anteil;
         // proMinute wird MITGEFUEHRT, auch wenn nach Ausdauer ausgewaehlt

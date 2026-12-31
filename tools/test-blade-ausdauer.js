@@ -11,11 +11,15 @@
  * Geprueft:
  *  1. Lage BN10.3 (Chaos 48,7, Ausdauer bindet, Regeneration gemessen):
  *     gewaehlt wird Raid, nicht Tracking.
- *  2. Ohne Kammerphasen im Protokoll (Regeneration unbekannt, Ausdauer
- *     bindet nicht): altes Verhalten, Tracking bleibt vorn.
+ *  2. Seit dem 31.12.2026 gilt die Spielformel (regenNow), die Messung ist
+ *     nur Rueckfall. Vorher rechnete beste() ohne Messung mit Arbeitsanteil
+ *     1: BN7.1, 31.12. 00:53, nach einem Neustart 22 min Vertraege statt Raid.
  *  3. Kammerphasen aelter als zwei Stunden zaehlen nicht (veraltete Werte).
  *  4. HP-Kammerphasen und Phasen an maxStamina zaehlen nicht (Skeptiker
- *     11.12., Befund 2) - sie messen keine Regeneration.
+ *     11.12., Befund 2) - sie messen keine Regeneration. Geprueft im
+ *     Rueckfall: ohne Formel und ohne gueltige Phase gibt es keinen Wert.
+ *  5. Bindet die Ausdauer nicht (grosse Erholung), bleibt Tracking vorn, und
+ *     ohne brauchbare Eingaben gilt wieder Arbeitsanteil 1.
  *  Nicht hier geprueft: dass ein Messwert ueber zwei Stunden ohne neue
  *  Kammer stehen bleibt (Befund 1) - der Mock muesste dafuer 7.200 Runden
  *  fahren. Die Logik ist eine Zeile in kostenAktualisieren().
@@ -53,7 +57,7 @@ function kammerProtokoll(ende, anzahl, grund = "Ausdauer", bis = 30) {
   return z.join("\n") + "\n";
 }
 
-async function fahre(protokoll) {
+async function fahre(protokoll, gainMult = 1, o = {}) {
   const staedte = {};
   for (const s of STAEDTE) staedte[s] = { chaos: 48.7, comms: 60, pop: 1.47e9 };
   const aktionen = {};
@@ -80,33 +84,58 @@ async function fahre(protokoll) {
     } },
     maxSchlaf: 3,
     beiSchlaf: (ms, z, vorRuecken) => vorRuecken(1000),
-    blade: { drin: true, rang: 1500, punkte: 0, ausdauer: [40, 54], stadt: "Volhaven",
-      truppe: 0, staedte, aktionen, fertigkeiten: {},
+    blade: { drin: true, rang: 1500, punkte: 0, ausdauer: o.stamina ?? [40, 54], stadt: "Volhaven",
+      truppe: 0, staedte, aktionen, fertigkeiten: o.levels ?? {},
       blackOps: [{ name: "Operation Typhoon", rank: 2500 }] },
   });
   m.zustand.spieler.skills.charisma = 10;
+  m.zustand.spieler.skills.agility = o.agility ?? 105;
+  m.zustand.spieler.mults = { ...m.zustand.spieler.mults, bladeburner_stamina_gain: gainMult };
   const { modul } = await ladeAusBeiden(ROOT, "blade.js");
   const zurueck = m.uhrStellen();
   try { await modul.main(m.ns); } catch (e) { if (!e.mockAbbruch) throw e; } finally { zurueck(); }
   if (process.env.DBG) { const l = JSON.parse(m.lies("home", "data/blade.json") || "{}"); console.log("   grund:", l.grund, "chaos", l.chaos); }
-  return m.zustand.blade.gestartet.map((g) => g.typ + "/" + g.name);
+  let regen = null;
+  try { regen = JSON.parse(m.lies("home", "data/blade.json")).staminaRegen ?? null; } catch { regen = null; }
+  return Object.assign(m.zustand.blade.gestartet.map((g) => g.typ + "/" + g.name), { regen });
 }
 
 console.log("=== Aktionswahl mit Ausdauer als Engpass ===");
+const show = (r) => "gestartet: " + r.join(", ") + ", Erholung " + JSON.stringify(r.regen);
+const near = (r, v) => !!r.regen && Math.abs(r.regen.perMin - v) < 0.011;
 const a = await fahre(kammerProtokoll(W0 - 60000, 12));
-pruefe("Ausdauer bindet, Regeneration gemessen: Raid statt Tracking",
-  a[0] === "Operations/Raid", "gestartet: " + a.join(", "));
+pruefe("Ausdauer bindet: Raid statt Tracking", a[0] === "Operations/Raid", show(a));
+pruefe("die Formel hat Vorrang vor der Messung", a.regen && a.regen.source === "formula", show(a));
 const b = await fahre(null);
-pruefe("Regeneration unbekannt: Tracking wie bisher (Arbeitsanteil 1)",
-  b[0] === "Contracts/Tracking", "gestartet: " + b.join(", "));
-const c = await fahre(kammerProtokoll(W0 - 3 * 3600000, 12));
-pruefe("Kammerphasen aelter als 2 h zaehlen nicht: Tracking wie bisher",
-  c[0] === "Contracts/Tracking", "gestartet: " + c.join(", "));
-const d = await fahre(kammerProtokoll(W0 - 60000, 12, "HP"));
-pruefe("nur HP-Kammerphasen: keine Regeneration, Tracking wie bisher",
-  d[0] === "Contracts/Tracking", "gestartet: " + d.join(", "));
-const e = await fahre(kammerProtokoll(W0 - 60000, 12, "Ausdauer", 54));
-pruefe("Kammerphasen an maxStamina: keine Regeneration, Tracking wie bisher",
-  e[0] === "Contracts/Tracking", "gestartet: " + e.join(", "));
+pruefe("nach einem Neustart ohne Kammerphasen: Raid statt Tracking",
+  b[0] === "Operations/Raid" && b.regen && b.regen.source === "formula", show(b));
+// 60 * (0,0085 + 54/70000) * 105^0,17 = 1,227
+pruefe("die Formel liefert den Wert der Spielquelle", near(b, 1.23), show(b));
+// Spielstand 31.12. 08:30: Agility 264, 114,8 Ausdauer, alle drei Stufe 4,
+// Multiplikator 1,02. In den Kammerphasen gemessen: 1,80.
+const h = await fahre(null, 1.02, { stamina: [60, 114.8], agility: 264,
+  levels: { "Evasive System": 4, "Reaper": 4, "Cyber's Edge": 4 } });
+pruefe("echter Spielstand vom 31.12.: 1,80 wie gemessen", near(h, 1.80), show(h));
+// Je Faehigkeit einzeln, damit ein falscher Name oder Faktor auffaellt (der
+// Mock liefert fuer unbekannte Namen still 0). Grundwert 1,2272.
+for (const [name, level, want] of [["Evasive System", 50, 1.2272 * 3 ** 0.17],
+  ["Reaper", 50, 1.2272 * 2 ** 0.17], ["Cyber's Edge", 25, 1.2272 * 1.5]]) {
+  const r = await fahre(null, 1, { levels: { [name]: level } });
+  pruefe(name + " wirkt mit seinem Faktor (" + want.toFixed(2) + ")", near(r, want), show(r));
+}
+const f = await fahre(null, 10);
+pruefe("grosse Erholung, Ausdauer bindet nicht: Tracking bleibt vorn", f[0] === "Contracts/Tracking", show(f));
+// Rueckfall: Formel ohne brauchbare Eingaben (Multiplikator NaN)
+const g = await fahre(kammerProtokoll(W0 - 60000, 12), NaN);
+pruefe("Rueckfall: ohne Formel gilt die Messung", g[0] === "Operations/Raid"
+  && g.regen && g.regen.source === "measured" && Math.abs(g.regen.perMin - 1.37) < 0.05, show(g));
+for (const [was, prot] of [["ohne Kammerphasen", null],
+  ["Kammerphasen aelter als 2 h", kammerProtokoll(W0 - 3 * 3600000, 12)],
+  ["nur HP-Kammerphasen", kammerProtokoll(W0 - 60000, 12, "HP")],
+  ["Kammerphasen an maxStamina", kammerProtokoll(W0 - 60000, 12, "Ausdauer", 54)]]) {
+  const r = await fahre(prot, NaN);
+  pruefe("Rueckfall, " + was + ": keine Messung, Arbeitsanteil 1",
+    r[0] === "Contracts/Tracking" && r.regen === null, show(r));
+}
 console.log(fehler ? "\n" + fehler + " Pruefung(en) FEHLGESCHLAGEN" : "\nalle gruen");
 process.exit(fehler ? 1 : 0);

@@ -108,6 +108,30 @@ export function needsBuildUp(player, rank, rankMult) {
   return below;
 }
 
+/**
+ * AUSDAUER-ERHOLUNG JE MINUTE AUS DER SPIELFORMEL (31.12.2026).
+ *
+ * Nachbau von calculateStaminaGainPerSecond (Bladeburner.ts:1319-1327,
+ * Konstanten 0,0085 und 70.000). Geeicht am 31.12. gegen Kammerphasen aus
+ * data/aktionen.txt an acht Spielstaenden: Messung / Formel 1,00 bis 1,01 bei
+ * sieben, 1,11 beim achten (nur 6 min Messstrecke).
+ *
+ * Die Erholung laeuft im Spiel immer, auch waehrend einer Aktion; die Zulage
+ * der Kammer (1 % je Abschluss) steckt hier NICHT drin.
+ * @param {number} agility Agility ohne Faehigkeiten
+ * @param {number} maxStamina
+ * @param {{evasive: number, reaper: number, cybersEdge: number}} levels Stufen
+ * @param {number} gainMult mults.bladeburner_stamina_gain
+ * @returns {number|null} null bei unbrauchbaren Eingaben
+ */
+export function staminaRegenPerMin(agility, maxStamina, levels, gainMult) {
+  if (!(agility > 0) || !(maxStamina > 0) || !levels || !(gainMult > 0)) return null;
+  const effAgility = agility * (1 + 0.04 * levels.evasive) * (1 + 0.02 * levels.reaper);
+  const perSec = (0.0085 + maxStamina / 70000) * Math.pow(effAgility, 0.17)
+    * (1 + 0.02 * levels.cybersEdge) * gainMult;
+  return Number.isFinite(perSec) && perSec > 0 ? perSec * 60 : null;
+}
+
 /** Rangfolge: kleiner gewinnt. */
 export const PRIO = {
   deadlock: 0,      // Sprosse 0, Konto negativ - schlaegt alles

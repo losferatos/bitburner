@@ -23,7 +23,8 @@ export function sim(o){
  buy();
  const R=o.R??.6,bsm0=o.bsm??1;const p=(n,lv,c,cs=1)=>chance(ACT[n],lv,S,M,c.pop,c.chaos,cs,bsm0*bsmX);
  const maxS=()=>((S.agi*M.agi)**.8+st.bonus)*M.stam,reg=()=>(.0085+maxS()/7e4)*(S.agi*M.agi)**.17*M.stam;
- const val=(n,lv,c)=>{const a=ACT[n],pr=p(n,lv,c),t=time(a,lv,S,M)*(1),V=stamCost(diffOf(a,lv))/t,Z=maxS()*.01/60,f=Math.min(1,(reg()+Z)/(V+Z));return{n,lv,pr,t,v:a.rf**(lv-1)*(pr*a.g*R-(1-pr)*a.l)/t*60*f}};
+ const val=(n,lv,c)=>{const a=ACT[n],pr=p(n,lv,c),t=time(a,lv,S,M)*(1),V=stamCost(diffOf(a,lv))/t,Z=maxS()*.01/60,f=Math.min(1,(reg()+Z)/(V+Z));let te=t;if(n==="Raid"){const d=o.dip??1.35;const nahe=o.chaosCost===0?0:Math.max(0,Math.min(1,(c.chaos-40)/10));te+=nahe*3/d*60;te+=.7*(pr*.01+(1-pr)*.0075)*(st.maxRank<(o.hzMax??1e9)?(o.hz??1):1)*3600}
+ const net=a.rf**(lv-1)*(pr*a.g*R-(1-pr)*a.l);return{n,lv,pr,t,net,raw:net/t*60*f,v:net/te*60*f}};
  const bestRaid=(c)=>{const L=st.act.Raid.lv;const top=val("Raid",L,c);if(!o.level||o.level==="max")return top;let b=null;for(let l=1;l<=L;l++){const v=val("Raid",l,c);if(!b||v.v>b.v)b=v}return b.v>top.v+Math.abs(top.v)*(o.lead??0)+(o.leadAbs??0)?b:top};
  const adv=(sec)=>{st.t+=sec/3600;st.stam=Math.min(maxS(),st.stam+reg()*sec);
   for(const n of CON)st.cnt[n]+=sec*(o.supply??40)/3600;
@@ -42,6 +43,7 @@ export function sim(o){
   let c=st.city[st.here];
   if(st.t-lastMove>.5){let bi=st.here,bv=c.comms>0?bestRaid(c).v:-9;st.city.forEach((x,i)=>{if(x.comms<12)return;const v=bestRaid(x).v;if(v>Math.max(bv*(i===st.here?1:(o.cityLead??1.3)),bv+.05)&&v>(bi===st.here?-9:bestRaid(st.city[bi]).v)){bi=i}});if(bi!==st.here){st.here=bi;lastMove=st.t;c=st.city[bi]}}
   if(o.gymThr!==undefined&&(o.gymMaxH??9)>(st.gymUsed||0)&&st.t>(o.gymFrom??0)){const v=c.comms>=1?bestRaid(c).v:-9;if(v<o.gymThr){for(const n of["str","def","dex","agi"])st.exp[n]+=(o.gymBlock??.5)*3600*15*1.09*xm/1.5/4*(o.gymRate??1);adv((o.gymBlock??.5)*3600);st.gymUsed=(st.gymUsed||0)+(o.gymBlock??.5);S=stats();continue}}
+  if(o.diplo!==0&&c.chaos>50){adv(60);c.chaos*=1-(o.dip??1.35)/100*(o.dipN??1);st.dipT=(st.dipT||0)+1;continue}
   const cand=[];if(c.comms>=1)cand.push(bestRaid(c));for(const n of CON)if(st.cnt[n]>=1){const v=val(n,st.act[n].lv,c);if(v.pr>=.45)cand.push(v)}
   let b=cand.reduce((a,x)=>!a||x.v>a.v?x:a,null);
   if(!b||b.v<=0){const nv=CON.filter(n=>st.cnt[n]>=1).map(n=>val(n,st.act[n].lv,c)).sort((a,x)=>x.v-a.v)[0];b=nv||null;if(!b){for(const n of["str","def","dex","agi"])st.exp[n]+=30*xm;adv(30);st.bonus+=.04;S=stats();continue}}
@@ -51,7 +53,7 @@ export function sim(o){
   const A=st.act[b.n],off=.9+.2*r();
   if(ok){st.rank+=a.g*R*a.rf**(lv-1)*off;A.s++;if(A.s>=Math.ceil(.5*A.lv*(2*(a.t=="o"?2.5:3)+A.lv-1)))A.lv++}else{st.rank=Math.max(0,st.rank-a.l*a.rf**(lv-1)*off);A.f++}
   st.maxRank=Math.max(st.maxRank,st.rank);
-  if(b.n==="Raid"){if(ok){c.pop*=.99;c.comms--}else c.pop*=1-ri(5,10)/1000;c.chaos*=1+ri(1,5)/100}else st.cnt[b.n]--;
+  st.cntA=st.cntA||{};st.cntA[b.n]=(st.cntA[b.n]||0)+1;if(b.n==="Raid"){if(ok){c.pop*=.99;c.comms--}else c.pop*=1-ri(5,10)/1000;c.chaos*=1+ri(1,5)/100}else st.cnt[b.n]--;
   buy();S=stats();}
  for(const g of o.goals||[])if(out["r"+g]===undefined&&st.rank>=g)out["r"+g]=+st.t.toFixed(2);out.end=st;return out}
 export const q=(a,x)=>{const s=[...a].sort((m,n)=>m-n);return s[Math.min(s.length-1,Math.floor(x*s.length))]};

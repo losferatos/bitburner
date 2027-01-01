@@ -40,3 +40,17 @@ Ohne diese Schalter rechnet es unveraendert (tgt.mjs bn7 180 zeichengleich).
 
 Noch NICHT geeicht: Stand h38,9 / Rang 4.662 liegt hinter dem Bereich, fuer den
 das Modell gilt, und die Sleeves, die am selben Vertragsvorrat ziehen, fehlen.
+
+## Nachtrag 01.01.2027: ueber einen Einbau hinweg geeicht
+
+`inst.mjs cal` faehrt ab der pre-install-Sicherung mit den echten Multiplikatoren
+von danach. Einbau 31.12. 17:06: nach 15,4 h Rang echt 6.597, Modell mit `supply` 3
+6.594 (10-90 %: 5.566 bis 8.027). Der Einbruch nach dem Einbau stimmt ebenfalls.
+Treffer 28 gegen echte 30, aber nur 167 Fehlschlaege gegen echte 263 und deshalb
+zu viel Bevoelkerung (2,47 gegen 1,87 Mrd). Mit `supply` 12 und 40 zu hoch.
+
+`inst.mjs when`: jetzt einbauen gegen 10,5 h spaeter macht nach 48 h -3 +- 7 %
+(`supply` 3) und +6 +- 7 % (`supply` 12). Kein belegter Unterschied.
+
+Die NeuroFlux-Stufen je Einbau folgen aus dem Konto: Preis x 1,14 x 1,767 je Stufe
+(SF11.3) trifft beide gemessenen Einbauten genau (6 auf 14, 14 auf 19).

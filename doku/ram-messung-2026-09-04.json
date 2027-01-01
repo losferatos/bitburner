@@ -1980,7 +1980,7 @@
   "live41": 6.1,
   "lokal41": 6.1,
   "diff": 0,
-  "sha256": "d0e13d47bbc651587fcfbdfb04b71427aba8e3104ed1d8e88e289650c005ce75",
+  "sha256": "a564dfb1581a50ae6fa0aa10b50dd8a09384809167ac7700ad8a9601342fdfb7",
   "bytes": 75073,
   "gemessenAm": "2026-12-23T05:52:56.108Z",
   "quelle": "calculateRam ueber die Bruecke 23.12. (SF4.3), SF4.1-Wert unveraendert laut tools/ram.js"

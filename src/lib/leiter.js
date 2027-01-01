@@ -284,7 +284,9 @@ export function signale(e) {
       // Bot, der drei Stunden "aufraeumt", ohne dass sich etwas tut, ist
       // wieder ein Haenger - dann greift S2 wie zuvor.
       const raeumtAuf = t.aufraeumen === true && dMotor < AUFRAEUM_RUHE_MS;
-      if (!raeumtAuf && dMotor >= 45 * 60000 && t.wert + gutschrift <= e.letzterTraegerWert) {
+      const works = figureWorks({ carrierName: t.name, motorTimeMs: e.motorTimeMs,
+        lastLossMotorMs: e.lastLossMotorMs, sinceMs: dMotor });
+      if (!raeumtAuf && !works && dMotor >= 45 * 60000 && t.wert + gutschrift <= e.letzterTraegerWert) {
         // `alterMotorMs` GEHOERT MIT (Skeptiker Runde 4, R1). Sprosse 5
         // prueft als erste Vorbedingung "S2 seit >= 6 h MOTORZEIT" und liest
         // die Zahl aus dem Auftrag - der Waechter fuehrt das Signal, also gibt
@@ -540,9 +542,21 @@ export function schritt(z, sig, jetztGuardMs, jetztWall, uhren, lage = {}) {
  *
  * Ein Verdacht, der sich nicht bestaetigt, ist kein Verdacht mehr. Der
  * Waechter ruft das je Runde fuer jedes Ziel auf, dessen Signal in dieser
- * Runde NICHT erzeugt wurde. Nur SUSPECT faellt zurueck: EXECUTED und VERIFY
- * laufen zu Ende (die Wirkungspruefung ist die ehrlichere Antwort), EXHAUSTED
- * hat seinen eigenen Ausgang (`freigeben`), NOT_EXECUTABLE ebenfalls.
+ * Runde NICHT erzeugt wurde. SUSPECT faellt zurueck; EXHAUSTED hat seinen
+ * eigenen Ausgang (`freigeben`), NOT_EXECUTABLE ebenfalls.
+ *
+ * AUCH EXECUTED, NACH DER WIRKUNGSFRIST (01.01.2027). Die Wirkung prueft
+ * `schritt()` nur, wenn das Signal anliegt. Heilte die Strafe, blieb es aus,
+ * und niemand pruefte: das Ziel stand weiter auf EXECUTED. Der naechste S2
+ * Stunden spaeter galt dann ohne Karenz als Beweis, die alte Strafe habe nicht
+ * gewirkt. Gemessen in BN7.1: Sprosse 4.5 um 00:07, "Wirkung rot" um 06:03,
+ * Sprosse 5 um 06:04, EXHAUSTED um 06:14 - der Rang war dazwischen von 5.003
+ * auf 6.437 gestiegen. Bleibt das Signal nach der Strafe aus, hat sie gewirkt.
+ *
+ * NUR FUER "fortschritt" (Skeptiker, gerechnet): ein Werkzeug, das nach jedem
+ * Neustart wieder haengt, bekaeme sonst 24-mal am Tag Sprosse 1 und nie
+ * Sprosse 2, und ein Kern, der stuendlich stirbt, achtmal statt einmal
+ * Sprosse 3. Dort ist das offene EXECUTED genau das, was eskalieren laesst.
  *
  * @param {object} z
  * @param {Set<string>} zieleMitSignal   Ziele, fuer die diese Runde ein Signal kam
@@ -560,10 +574,45 @@ export const ENTWARNUNG_MS = 10 * 60000;
  */
 export const AUFRAEUM_RUHE_MS = 3 * 3600000;
 
+/**
+ * ARBEITET DIE FIGUR, OBWOHL DER RANG NICHT WAECHST? (01.01.2027)
+ *
+ * Raids auf 10 bis 20 % Chance bringen selten viel und kosten oft wenig. Mit
+ * Pech liegt der Netto-Rang nach 45 min unter dem Vergleichspunkt, obwohl ein
+ * Raid nach dem anderen laeuft. Der Rangverlauf vom 17.12. bis 01.01. (Takt
+ * 5 min) ergibt fuer die alte Regel 19 Ausloesungen in Kampfknoten; in 17
+ * davon hatte sich der Rang in denselben fuenf Minuten bewegt. Jede kann
+ * blade.js beenden, und am Ende steht EXHAUSTED: dann ist der Waechter zwoelf
+ * Stunden lang auch fuer einen echten Haenger taub (01.01., 06:14).
+ *
+ * Der Beweis ist ein Rang-VERLUST: nur eine gescheiterte Operation der Figur
+ * kostet Rang. Ein Gewinn taugt nicht - Sleeve-Vertraege bringen auch dann
+ * Rang, wenn die Figur haengt.
+ *
+ * Nachgespielt ueber denselben Verlauf: 2 statt 19 Ausloesungen, und 60
+ * eingespielte Haenger fallen gleich schnell auf (Median 60, hoechstens 90 min).
+ *
+ * Ein einzelner Verlust entwarnt auch einen laufenden Verdacht, die Leiter
+ * beginnt danach wieder bei Sprosse 4.5. Das ist gewollt: wer gerade eine
+ * Operation beendet hat, haengt nicht.
+ *
+ * Gedeckelt auf 6 h ohne Netto-Gewinn: wer so lange nur verliert, arbeitet
+ * zwar, aber falsch - das soll sichtbar werden.
+ */
+export const WORK_PROOF_MS = 20 * 60000;
+export const WORK_PROOF_MAX_MS = 6 * 3600000;
+export function figureWorks({ carrierName, motorTimeMs, lastLossMotorMs, sinceMs }) {
+  if (carrierName !== "rang-netto") return false;
+  if (!Number.isFinite(lastLossMotorMs) || !(sinceMs < WORK_PROOF_MAX_MS)) return false;
+  const age = motorTimeMs - lastLossMotorMs;
+  return age >= 0 && age < WORK_PROOF_MS;
+}
+
 export function entwarnung(z, zieleMitSignal, jetztGuardMs, auswertbar = null) {
   const raus = [];
   for (const [name, s] of Object.entries(z.ziele || {})) {
-    if (s.zustand !== "SUSPECT") continue;
+    const executed = s.zustand === "EXECUTED" && name === "fortschritt";
+    if (s.zustand !== "SUSPECT" && !executed) continue;
     // NUR WAS MESSBAR WAR (Skeptiker 06.09.): Ein Signal, das diese Runde
     // nicht erzeugt werden KONNTE (kpi.json nicht lesbar, Vergleichspunkt
     // nach Neustart noch leer), ist kein ausgebliebenes Signal. Blindheit
@@ -575,9 +624,14 @@ export function entwarnung(z, zieleMitSignal, jetztGuardMs, auswertbar = null) {
     // Das Signal muss zehn Minuten Waechterzeit durchgehend ausbleiben.
     if (!Number.isFinite(s.ohneSignalSeit)) { s.ohneSignalSeit = jetztGuardMs; continue; }
     if (jetztGuardMs - s.ohneSignalSeit < ENTWARNUNG_MS) continue;
+    if (executed) {
+      const rung = SPROSSEN.find((x) => x.nr === s.sprosse);
+      if (rung && jetztGuardMs - s.seit < rung.wirkungMs) continue;
+    }
     // Die erreichte Stufe bleibt im Gedaechtnis: springt dasselbe Signal
-    // wieder an, beginnt die Leiter nicht bei der billigsten Sprosse.
-    s.letzteSprosse = s.sprosse;
+    // wieder an, beginnt die Leiter nicht bei der billigsten Sprosse. Eine
+    // Strafe, die gewirkt hat, hinterlaesst keine (wie `verifiziert` gruen).
+    if (!executed) s.letzteSprosse = s.sprosse;
     s.zustand = "HEALTHY";
     s.sprosse = 0;
     s.versuche = 0;
@@ -598,6 +652,9 @@ export function entwarnung(z, zieleMitSignal, jetztGuardMs, auswertbar = null) {
  */
 /**
  * Ein erschoepftes Ziel wieder freigeben.
+ *
+ * Aufrufer in guard.js: nach zwoelf Stunden Waechterzeit, und seit dem
+ * 01.01.2027 auch, sobald der Traeger messbar gewachsen ist.
  *
  * DER AUSGANG AUS DER SACKGASSE (Skeptiker Fehlermodi, 04.09.2026). Der
  * Kommentar bei EXHAUSTED versprach ihn ("endet erst, wenn Fortschritt

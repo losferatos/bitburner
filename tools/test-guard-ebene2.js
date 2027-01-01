@@ -749,6 +749,104 @@ console.log("-- kurzes Flackern zwischen Aufraeumen und Arbeit verdeckt keinen H
 }
 
 console.log("");
+console.log("-- Raids mit Pech sind kein Stillstand, ein stehender Rang schon (01.01.2027) --");
+{
+  // Je Runde eine Minute. `rangIn(runde)` liefert den Brutto-Rang (blade.json),
+  // `delle(runde)` zieht im Traeger etwas ab wie rangAusHashes in bn4net.js.
+  const T0 = 3600000;
+  const fahreRang = async (runden, rangIn, extra = {}, delle = () => 0) => {
+    const kpiMit = (wert, mt) => JSON.stringify({ traeger: { name: "rang-netto", wert,
+      motorTimeMs: mt, fehlversuch: null, aufraeumen: false }, route_state: "open", bestwertStatus: "geeicht" });
+    let runde = 0;
+    const s2Runden = [];
+    const m = await fahre(runden, {
+      "data/bn4net.json": JSON.stringify({ wall: W0, motorTimeMs: T0, okRound: 500, errStreak: 0, round: 500 }),
+      "data/blade.json": JSON.stringify({ motorTimeMs: T0, state: "work", errStreak: 0, lastError: null, ts: W0,
+        nodeReset: 7, rang: rangIn(0) }),
+      "data/kpi.json": kpiMit(rangIn(0) - delle(0), T0), ...extra,
+    }, {}, (ms, z, vor) => {
+      try {
+        const wj = JSON.parse(z.dateien.home["data/watchdog.json"] || "null");
+        if (wj && (wj.signaleJetzt || []).some((s) => s.sig === "S2")) s2Runden.push(runde);
+      } catch { /* noch nichts geschrieben */ }
+      vor(60000);
+      runde++;
+      const k = JSON.parse(z.dateien.home["data/bn4net.json"]);
+      k.wall = z.wall; k.motorTimeMs += 60000; k.okRound++; k.round++;
+      z.dateien.home["data/bn4net.json"] = JSON.stringify(k);
+      const b = JSON.parse(z.dateien.home["data/blade.json"]);
+      b.motorTimeMs = k.motorTimeMs; b.ts = z.wall; b.rang = rangIn(runde);
+      z.dateien.home["data/blade.json"] = JSON.stringify(b);
+      z.dateien.home["data/kpi.json"] = kpiMit(rangIn(runde) - delle(runde), k.motorTimeMs);
+    });
+    return { m, s2Runden };
+  };
+
+  // 100 min Raids, alle 2 min ein Fehlschlag zu 10 Rang: netto nur abwaerts.
+  const pech = await fahreRang(100, (r) => 5061 - 10 * Math.floor(r / 2));
+  pruefe("100 min Pech beim Raiden: kein S2", pech.s2Runden.length === 0,
+    "S2 in " + pech.s2Runden.length + " Runden, erste " + pech.s2Runden[0]);
+
+  // Erst Raids, ab Runde 60 haengt die Figur: der Rang steht.
+  const haenger = await fahreRang(100, (r) => 5061 - 10 * Math.floor(Math.min(r, 60) / 2));
+  pruefe("haengt die Figur danach, kommt S2 binnen 20 bis 25 min",
+    haenger.s2Runden[0] >= 78 && haenger.s2Runden[0] <= 86,
+    "erste S2-Runde " + haenger.s2Runden[0]);
+
+  // Haengt die Figur, bringen die Sleeves weiter kleine Gewinne. Die duerfen
+  // nicht als Arbeit der Figur gelten (nur ein VERLUST beweist sie).
+  const sleeves = await fahreRang(100, (r) => 5061 - 10 * Math.floor(Math.min(r, 60) / 2)
+    + Math.floor(Math.max(0, r - 60) / 3));
+  pruefe("kleine Gewinne der Sleeves verdecken den Haenger nicht",
+    sleeves.s2Runden[0] >= 78 && sleeves.s2Runden[0] <= 86,
+    "erste S2-Runde " + sleeves.s2Runden[0]);
+
+  // Ein Hash-Tausch laesst den NETTO-Rang fuer eine Runde um 100 einknicken
+  // (hashes.js bucht vor blade.js). Das ist keine Arbeit der Figur (Skeptiker).
+  const dellen = await fahreRang(70, () => 5000, {}, (r) => (r % 19 === 10 ? 100 : 0));
+  pruefe("eine Delle durch Hash-Rang verdeckt den Haenger nicht",
+    dellen.s2Runden[0] >= 44 && dellen.s2Runden[0] <= 47, "erste S2-Runde " + dellen.s2Runden[0]);
+
+  // Nach Sprosse 4.5 arbeitet die Figur wieder, liegt aber noch unter dem
+  // Vergleichspunkt: die Strafe hat gewirkt, es wird nicht weiter eskaliert.
+  const geheilt = await fahreRang(175, (r) => 5061 - 10 * Math.floor(Math.max(0, r - 100) / 2),
+    { "data/guard-modus.txt": "enforce" });
+  const logG = geheilt.m.lies("home", "data/guard-log.txt") || "";
+  pruefe("Probe greift: Sprosse 4.5 wurde ausgefuehrt", /SPROSSE 4\.5 auf fortschritt/.test(logG));
+  pruefe("arbeitet die Figur danach wieder, ist die Wirkung gruen",
+    /Wirkung gruen fuer fortschritt/.test(logG) && !/Wirkung rot fuer fortschritt/.test(logG),
+    (logG.match(/Wirkung .*/g) || []).join(" | "));
+  // DER FALL VOM 01.01., 00:07 bis 06:14: die Strafe wirkt, der Rang waechst
+  // lange, dann wieder eine Flaute. Die alte Strafe darf nicht als
+  // wirkungslos gelten und sofort Sprosse 5 ausloesen.
+  const spaeter = await fahreRang(330, (r) => (r < 100 ? 5061 : r < 250 ? 5061 + 5 * (r - 100) : 5806),
+    { "data/guard-modus.txt": "enforce" });
+  const logS = spaeter.m.lies("home", "data/guard-log.txt") || "";
+  pruefe("eine geheilte Strafe wird bei der naechsten Flaute nicht rot gewertet",
+    /SPROSSE 4\.5 auf fortschritt/.test(logS) && /Wirkung gruen fuer fortschritt/.test(logS)
+      && !/Wirkung rot fuer fortschritt/.test(logS) && !/Sprosse 5/.test(logS),
+    (logS.match(/(Wirkung|SPROSSE|BEOBACHTET|Entwarnung).*/g) || []).map((x) => x.slice(0, 70)).join(" | "));
+  const ungeheilt = await fahreRang(175, () => 5061, { "data/guard-modus.txt": "enforce" });
+  pruefe("haengt sie weiter, ist die Wirkung rot",
+    /Wirkung rot fuer fortschritt/.test(ungeheilt.m.lies("home", "data/guard-log.txt") || ""));
+
+  // EXHAUSTED endet, sobald der Traeger messbar waechst (so stand es seit dem
+  // 04.09.2026 im Kommentar von lib/leiter.js, gebaut war nur die 12-h-Frist).
+  const erschoepft = (nr) => ({ "data/watchdog.json": JSON.stringify({ version: "guard-1", nodeReset: nr,
+    ziele: { fortschritt: { zustand: "EXHAUSTED", sprosse: 5, seit: 0, versuche: 2, seitUhr: 0,
+      signal: "S2", ohneSignalSeit: null } }, verlauf: [], blockedHosts: {},
+    exhausted: { since: 0, lastRung: 5, signal: "fortschritt" } }) });
+  const reset = json((await fahreRang(3, () => 5000)).m, "data/watchdog.json").nodeReset;
+  const wuchs = json((await fahreRang(60, (r) => 5000 + 5 * r, erschoepft(reset))).m, "data/watchdog.json");
+  pruefe("EXHAUSTED endet bei messbarem Fortschritt",
+    wuchs.ziele.fortschritt.zustand === "HEALTHY" && !wuchs.exhausted,
+    JSON.stringify([wuchs.ziele.fortschritt.zustand, wuchs.exhausted]));
+  const stand = json((await fahreRang(60, () => 5000, erschoepft(reset))).m, "data/watchdog.json");
+  pruefe("ohne Fortschritt bleibt EXHAUSTED stehen",
+    stand.ziele.fortschritt.zustand === "EXHAUSTED", stand.ziele.fortschritt.zustand);
+}
+
+console.log("");
 console.log("-- keine .mock-Datei bleibt liegen --");
 {
   for (const wurzel of [path.join(ROOT, "src"),

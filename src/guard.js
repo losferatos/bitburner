@@ -152,6 +152,11 @@ export async function main(ns) {
   // Merker fuer das Ende einer Aufraeumphase (28.10.2026, Begruendung beim Fortschreiben).
   let aufraeumSeitMotorMs = null;
   const AUFRAEUM_NEU_MIN_MS = 20 * 60000;
+  // Letzter beobachteter Rangverlust (01.01.2027): der Beweis, dass die Figur
+  // arbeitet (figureWorks in lib/leiter.js). Nur im Speicher - nach einem
+  // Neustart gilt bis zum naechsten Verlust die alte Regel.
+  let lastLossMotorMs = null;
+  let prevRank = null;              // {nodeReset, rank} der Vorrunde
   // Der Knotenstempel des Vergleichspunkts - wird mit ihm gesetzt und mit
   // ihm geschrieben. Ist er nicht der aktuelle Knoten, gilt der Punkt nicht.
   let letzterTraegerNodeReset = traegerGilt ? traegerKnoten : null;
@@ -226,6 +231,8 @@ export async function main(ns) {
         letzterTraegerWall = null;
         letzterTraegerNodeReset = null;
         letzterTraegerName = null;
+        lastLossMotorMs = null;
+        prevRank = null;
         letzteAusfuehrung.clear();
       }
 
@@ -536,6 +543,23 @@ export async function main(ns) {
         }
       }
 
+      // Rangverlust merken, VOR signale(): verglichen wird mit der Vorrunde,
+      // nicht mit dem Vergleichspunkt.
+      //
+      // DER BRUTTO-RANG AUS blade.json, NICHT DER TRAEGER (Skeptiker
+      // 01.01.2027). `rang-netto` zieht den Rang aus Hashes ab, und hashes.js
+      // schreibt den Abzug, bevor blade.js den neuen Rang meldet: der Traeger
+      // knickt dann fuer eine Runde um 100 ein, ohne dass die Figur etwas tat.
+      // Ein stehender Rang mit so einer Delle alle 19 min waere erst nach
+      // 360 statt 45 min aufgefallen. Brutto hebt ein Tausch den Rang nur.
+      const blade = liesJson("data/blade.json");
+      if (blade && Number.isFinite(blade.rang)) {
+        if (prevRank && prevRank.nodeReset === blade.nodeReset && blade.rang < prevRank.rank) {
+          lastLossMotorMs = motorTimeMs;
+        }
+        prevRank = { nodeReset: blade.nodeReset, rank: blade.rang };
+      }
+
       const sigs = signale({
         eintraege, kern, kpi, bridge,
         motorTimeMs, guardTimeMs: uhren.guardTimeMs, wall,
@@ -546,7 +570,7 @@ export async function main(ns) {
         puls: puls ? puls.puls : null,
         sichtbar,
         letzterTraegerWert, letzterTraegerMotorMs, letzterTraegerWall,
-        letzterTraegerNodeReset,
+        letzterTraegerNodeReset, lastLossMotorMs,
       });
 
       // Welche Ziele waren diese Runde ueberhaupt AUSWERTBAR? Nur fuer die
@@ -559,7 +583,12 @@ export async function main(ns) {
       if (kpi && kpi.traeger && Number.isFinite(kpi.traeger.wert)
           && Number.isFinite(letzterTraegerWert)
           && Number.isFinite(letzterTraegerMotorMs)
-          && motorTimeMs - letzterTraegerMotorMs >= 45 * 60000) {
+          // Liegt der Traeger UEBER dem Punkt, ist das gemessener Fortschritt,
+          // auch vor Ablauf der 45 min (01.01.2027). Ohne das war ein stetig
+          // wachsender Rang nie auswertbar: der Punkt wandert alle 45 min mit,
+          // und Verdacht wie Strafe blieben stundenlang offen.
+          && (kpi.traeger.wert > letzterTraegerWert
+            || motorTimeMs - letzterTraegerMotorMs >= 45 * 60000)) {
         auswertbar.add("fortschritt");
       }
       if (kern) auswertbar.add("kern");
@@ -603,6 +632,16 @@ export async function main(ns) {
           && kpi.traeger.wert > letzterTraegerWert;
         if (letzterTraegerWert === null
             || (gewachsen && motorTimeMs - (letzterTraegerMotorMs ?? 0) >= 45 * 60000)) {
+          // MESSBARER FORTSCHRITT BEENDET EXHAUSTED (01.01.2027). So steht es
+          // seit dem 04.09.2026 bei EXHAUSTED in lib/leiter.js, gebaut war nur
+          // die 12-h-Frist unten. Am 01.01. blieb der Waechter ab 06:14 taub,
+          // waehrend der Rang von 6.291 auf ueber 7.000 stieg.
+          if (gewachsen && leiter.ziele && leiter.ziele.fortschritt
+              && leiter.ziele.fortschritt.zustand === "EXHAUSTED"
+              && freigeben(leiter, "fortschritt", uhren.guardTimeMs).length) {
+            sag("fortschritt wieder freigegeben - der Traeger waechst ("
+              + Math.round(letzterTraegerWert) + " -> " + Math.round(kpi.traeger.wert) + ").");
+          }
           letzterTraegerWert = kpi.traeger.wert;
           letzterTraegerMotorMs = motorTimeMs;
           letzterTraegerWall = wall;
@@ -848,24 +887,31 @@ export async function main(ns) {
       // keiner mehr. Ohne diesen Schritt blieb "fortschritt" heute sechs
       // Stunden in SUSPECT(5), waehrend der Rang laengst wieder wuchs - die
       // Karenz der teuersten Sprosse lief weiter gegen einen Bot, der arbeitete.
-      // Nur SUSPECT faellt zurueck; EXECUTED/VERIFY pruefen ihre Wirkung zu
-      // Ende, EXHAUSTED und NOT_EXECUTABLE haben eigene Ausgaenge.
+      // Seit dem 01.01.2027 bei "fortschritt" auch EXECUTED, wenn die Frist um ist und
+      // das Signal ausblieb: dann hat die Strafe gewirkt (lib/leiter.js).
+      // EXHAUSTED und NOT_EXECUTABLE haben eigene Ausgaenge.
       {
         const mitSignal = new Set(sigs.filter((x) => x.schwere > 0).map((x) => x.ziel));
         const vorher = Object.fromEntries(Object.entries(leiter.ziele || {})
-          .map(([n, s]) => [n, { sprosse: s.sprosse, signal: s.signal }]));
+          .map(([n, s]) => [n, { sprosse: s.sprosse, signal: s.signal,
+            executed: s.zustand === "EXECUTED" }]));
         const entwarnt = entwarnung(leiter, mitSignal, uhren.guardTimeMs, auswertbar);
         for (const ziel of entwarnt) {
           entwarnungen++;
           const v = vorher[ziel] || {};
-          sag("Entwarnung fuer " + ziel + " (war Sprosse " + v.sprosse + ", " + v.signal
-            + ") - das Signal blieb 10 min aus.");
+          sag(v.executed
+            ? "Wirkung gruen fuer " + ziel + " -> HEALTHY (nach Sprosse " + v.sprosse
+              + " blieb das Signal aus)"
+            : "Entwarnung fuer " + ziel + " (war Sprosse " + v.sprosse + ", " + v.signal
+              + ") - das Signal blieb 10 min aus.");
           // Der Beleg gehoert in penalties.json, sonst verschwindet der
           // Verdacht spurlos und die Hysterese ist nach zwei Wochen nicht
           // pruefbar.
           try {
             protokolliere(strafen, { rung: v.sprosse ?? null, target: ziel,
-              reason: v.signal ?? null, grund: "Entwarnung nach 10 min ohne Signal",
+              reason: v.signal ?? null, grund: v.executed
+                ? "Wirkung gruen: nach der Strafe blieb das Signal aus"
+                : "Entwarnung nach 10 min ohne Signal",
               wall, playtime: spieler.totalPlaytime, motorTime: motorTimeMs,
               guardTime: uhren.guardTimeMs, round: runden, result: "stood-down" });
           } catch { /* Protokoll ist Beiwerk */ }

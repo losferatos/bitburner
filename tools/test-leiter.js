@@ -272,6 +272,49 @@ console.log("-- S2 ist stumm, wenn die Route fertig ist --");
     kpi: { ...basis.kpi, traeger: { name: "rang", wert: 1000, aufraeumen: false } } };
   pruefe("aufraeumen=false aendert nichts am S2",
     L.signale(nichtRaeumt).some((x) => x.sig === "S2"));
+
+  // RAIDEN MIT PECH IST KEIN STILLSTAND (01.01.2027). In BN7.1 schlug S2 in
+  // zwei Tagen achtmal an, waehrend blade.js einen Raid nach dem anderen fuhr
+  // (Chance 10 bis 20 %): der Netto-Rang lag nur unter dem Vergleichspunkt.
+  // Zahlen aus data/penalties.json, 00:07 (Sprosse 4.5 beendete blade.js).
+  const M = 60000;
+  const raid = (o) => ({ ...basis, letzterTraegerWert: 5061, letzterTraegerMotorMs: 0,
+    motorTimeMs: 100 * M, lastLossMotorMs: 98 * M,
+    kpi: { ...basis.kpi, traeger: { name: "rang-netto", wert: 5003 } }, ...o });
+  const s2 = (e) => L.signale(e).some((x) => x.sig === "S2");
+  pruefe("Rangverlust vor 2 min: die Figur arbeitet, kein S2", !s2(raid({})),
+    "nur eine gescheiterte Operation der Figur kostet Rang");
+  pruefe("letzter Verlust vor 25 min: S2", s2(raid({ lastLossMotorMs: 75 * M })),
+    "so sieht ein Haenger aus: der Rang steht");
+  pruefe("kein Verlust bekannt (Waechter neu gestartet): S2 wie bisher",
+    s2(raid({ lastLossMotorMs: null })) && s2(raid({ lastLossMotorMs: undefined })));
+  pruefe("nach 6 h ohne Netto-Gewinn greift S2 trotz Arbeit",
+    s2(raid({ motorTimeMs: 361 * M, lastLossMotorMs: 360 * M })),
+    "sonst bliebe ein dauerhaft verlustreicher Bot unbemerkt");
+  pruefe("ein Verlust aus der Zukunft (Uhr zurueckgesprungen) zaehlt nicht",
+    s2(raid({ lastLossMotorMs: 130 * M })));
+  pruefe("bei anderen Traegern aendert sich nichts",
+    s2(raid({ kpi: { ...basis.kpi, traeger: { name: "kampfexp", wert: 5003 } } })));
+}
+
+// ===========================================================================
+console.log("");
+console.log("-- eine Strafe, nach der das Signal ausbleibt, hat gewirkt (01.01.2027) --");
+{
+  const M = 60000;
+  // Ziel in EXECUTED, Signal bleibt aus; je Minute ein Aufruf wie in guard.js.
+  const bisWann = (ziel, sprosse, signal) => {
+    const z = L.neu(1000);
+    z.ziele[ziel] = { zustand: "EXECUTED", sprosse, seit: 0, versuche: 1, signal };
+    for (let m = 1; m <= 120; m++) {
+      if (L.entwarnung(z, new Set(), m * M, new Set([ziel])).length) return m;
+    }
+    return null;
+  };
+  const m = bisWann("fortschritt", 4.5, "S2");
+  pruefe("fortschritt: gruen erst nach der Wirkungsfrist von 45 min", m === 45, "nach " + m + " min");
+  pruefe("Werkzeuge und Kern behalten ihre Eskalation",
+    bisWann("sleeve.js", 1, "S1") === null && bisWann("kern", 3, "S3a") === null);
 }
 
 // ===========================================================================

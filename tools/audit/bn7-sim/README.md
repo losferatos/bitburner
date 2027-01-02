@@ -54,3 +54,26 @@ zu viel Bevoelkerung (2,47 gegen 1,87 Mrd). Mit `supply` 12 und 40 zu hoch.
 
 Die NeuroFlux-Stufen je Einbau folgen aus dem Konto: Preis x 1,14 x 1,767 je Stufe
 (SF11.3) trifft beide gemessenen Einbauten genau (6 auf 14, 14 auf 19).
+
+## Nachtrag 02.01.2027: Stadtwahl
+
+`mc.mjs` kennt mit der Option `cp` die Stadtlogik aus `blade.js` (grobe Regel,
+Umzug mit Aufraeumen, Feinwahl, Hysterese 50/47) und mit `slDip` den Sleeve, der
+waehrend der Raids Diplomacy faehrt. Ohne beides rechnet es zeichengleich wie vorher.
+
+- `node tools/audit/bn7-sim/city.mjs cal` - Eichung an drei Abschnitten
+- `node tools/audit/bn7-sim/city.mjs cmp 200 2026-12-31T21-30` - Regeln vergleichen
+- `node tools/audit/bn7-sim/city.mjs old 100 "_BN(7|13)L"` - dasselbe ab Lauf 1
+
+Eichung: ueber drei Abschnitte zusammen 10.117 Rang gegen echte 9.845, einzeln
+aber 1.315 gegen 359, 3.689 gegen 2.425 und 5.113 gegen 7.061. **Das Modell traegt
+die Richtung, nicht die Groesse.**
+
+- Umzugsziele ab 20 statt 55 Gemeinden: im laufenden BN7.1 nach 12 h 8 bis 24 %
+  mehr Rang; frueher meist 0 bis +4 %. 12, 20 und 30 sind gleich gut.
+- Die Raid-Sperre ohne hiesiges Chaos beseitigt den einzigen Verlust (BN7.1 vom
+  18.10. bei Rang 50.000: -4 % nach 6 h, damit -1 +- 1 %).
+- Mindestvorsprung ohne hiesiges Chaos fuer Ziele unter 55 Gemeinden: 0, 1,2, 1,5
+  und 2 sind gleich gut; gebaut ist 1,5.
+- Hiesiges Chaos auch im Vergleich herausrechnen: -1 bis -2 %. Ganz ohne Umzuege:
+  -23 % nach 24 h. Obergrenze 250 statt 150 Diplomacy-Laeufe: bis -15 %.

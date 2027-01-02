@@ -247,6 +247,30 @@ export async function main(ns) {
   // Nur wenn die Raid-Chance hier noch Luft hat: bei 0,9 bringt der Faktor
   // 2,3 wegen der Klemme auf 1 hoechstens 11 % (Befund 2).
   const UMZUG_CHANCE_MAX = 0.6;
+  // MINDESTGEMEINDEN DES UMZUGS (02.01.2027, BN7.1 im zweiten Lauf).
+  //
+  // Der Umzug erbte RUNDREISE_MIN_COMMS = 55, wie bis zum 28.10.2026 auch die
+  // Feinwahl (FEIN_MIN_COMMS). Spielstand 31.12. 21:30: Ishima 1,38 Mrd echte
+  // Bevoelkerung bei Chaos 162 mit 31 Gemeinden, der Motor sass in Volhaven
+  // mit 0,21 Mrd. Raid Stufe 14 (Action.ts:169-196): dort aufgeraeumt 0,344,
+  // hier 0,091 - netto 33,5 gegen 2,6 Rang je Raid, fuer rund 50 min
+  // Diplomacy. Feinwahl und grobe Regel sehen Ishima nur bei wenig Chaos, der
+  // Umzug wegen der 55 gar nicht. Am 02.01. stand es bei Chaos 514, 169 Laeufe
+  // und damit ueber UMZUG_MAX_AKTIONEN: wer zu spaet kommt, kommt nicht mehr
+  // hin. Die 150 NICHT anheben - 250 kostet im Modell bis zu 15 %.
+  //
+  // 20 = LOW_COMMS_HERE_MAX: ab dort traegt Raid. Darunter gilt weiter die
+  // strenge Regel (LOW_COMMS_UMZUG_Q). Im Modell (tools/audit/bn7-sim/city.mjs)
+  // sind 12, 20 und 30 gleich gut; in BN6, 10, 13 und 14 gibt es fast keine
+  // Umzuege. Die Richtung ist belegt, die Groesse nicht: je Abschnitt liegt
+  // das Modell weit neben dem echten Rang, nur in der Summe trifft es.
+  //
+  // UMZUG_CLEAN_LEAD: Ziele zwischen 20 und 55 Gemeinden muessen auch OHNE
+  // das hiesige Chaos 1,5-fach besser sein. Springt es hier durch Unruhen auf
+  // 53, saehe sonst eine gleich grosse Stadt doppelt so gut aus (Skeptiker
+  // 02.01.: 150 Laeufe fuer nichts). Im Modell sind 0, 1,2, 1,5 und 2 gleich.
+  const UMZUG_MIN_COMMS = 20;
+  const UMZUG_CLEAN_LEAD = 1.5;
   const UMZUG_DATEI = "data/umzug.txt";
   try {
     const u = JSON.parse(liesVonHome(ns, UMZUG_DATEI) || "null");
@@ -2676,7 +2700,8 @@ export async function main(ns) {
   const ROUND_TRIP_VALUE_MIN = 0.5;
   const LOW_COMMS_LEAD = 4;
   const LOW_COMMS_MAX_ACTIONS = 90;
-  // Aufraeumfahrt in Staedte unter RUNDREISE_MIN_COMMS (umzugWahl): q, der
+  // Aufraeumfahrt in Staedte unter UMZUG_MIN_COMMS (umzugWahl; bis
+  // 02.01.2027 RUNDREISE_MIN_COMMS): q, der
   // Chancefaktor nach dem Aufraeumen gegen hier, muss ueber
   // LOW_COMMS_UMZUG_Q liegen, und hier unter LOW_COMMS_HERE_MAX Gemeinden.
   // 3,4 statt 4^0,7 = 2,64 (Skeptiker Zahlen 23.10.): Die Rangrate waechst
@@ -2789,7 +2814,7 @@ export async function main(ns) {
   // oder Chongqing (0,2-0,5 Mrd) und fuhr 357 Rang/h. Aufgeraeumt waere
   // Volhaven 2,6- bis 5,3-fach besser gewesen (Chancefaktor), fuer 42-61
   // Diplomacy-Laeufe; im Modell 669-932 Rang/h (Skeptiker Praemisse 23.10.).
-  // minComms (RUNDREISE_MIN_COMMS) schloss es aus - Gemeinden braucht aber
+  // minComms (damals RUNDREISE_MIN_COMMS) schloss es aus - Gemeinden braucht aber
   // nur Raid, die Bevoelkerung wirkt auf jede Aktion.
   //
   // Ziele unter minComms zaehlen jetzt, wenn ihr Chancefaktor nach dem
@@ -2803,6 +2828,11 @@ export async function main(ns) {
   // einem laufenden Umzug (h45,4), wo die Stadtwahl ohnehin ruht.
   const umzugWahl = (hier, liste, minComms, diplProz, chaosAus, vorsprung, maxAktionen, gesperrt, lowCommsLead) => {
     if (!hier || !hier.sicher || !(hier.pop > 0) || !(diplProz > 0) || !(chaosAus > 0)) return null;
+    // cHier MIT hiesigem Chaos, obwohl das Ziel aufgeraeumt zaehlt: Alle sieben
+    // nachgestellten Umzuege des Laufs kamen nur dadurch zustande (02.01.2027, aufgeraeumt
+    // verglichen 1,0- bis 1,8-fach). Geradegezogen verliert das Modell 1 bis
+    // 2 %, ganz ohne Umzuege 23 % - der Vorsprung 2 waere dann zu streng.
+    // Also nicht einzeln "reparieren".
     const cHier = Math.pow(hier.pop / 1e9, 0.7) / (hier.chaos > 50 ? Math.sqrt(1 + hier.chaos - 50) : 1);
     let beste = null, qBeste = 0;
     for (const x of liste) {
@@ -2823,6 +2853,9 @@ export async function main(ns) {
       // gibt es kaum Raid, und waehrend der Fahrt ruht die Rundreise
       // (Skeptiker Aufraeumfahrt 23.10.; BN7.3 h34-41 brauchte 42-61).
       if (!(aktionen <= (need > vorsprung ? Math.min(maxAktionen, LOW_COMMS_MAX_ACTIONS) : maxAktionen))) continue;
+      // Begruendung bei UMZUG_CLEAN_LEAD.
+      if (need === vorsprung && x.comms < RUNDREISE_MIN_COMMS
+        && !(Math.pow(x.pop / hier.pop, 0.7) > UMZUG_CLEAN_LEAD)) continue;
       const q = Math.pow(x.pop / 1e9, 0.7) / cHier;
       if (q > need && q > qBeste) { qBeste = q; beste = { stadt: x.stadt, q, aktionen: Math.ceil(aktionen) }; }
     }
@@ -3349,8 +3382,16 @@ export async function main(ns) {
         } catch { return true; }
       })()) {
         const cha = (() => { try { return ns.getPlayer().skills.charisma; } catch { return 0; } })();
-        const raidHier = (() => { try { return spanneGenau(O, "Raid").min; } catch { return 1; } })();
-        const umzug = !(raidHier < UMZUG_CHANCE_MAX) ? null : umzugWahl(feinHier, fein, RUNDREISE_MIN_COMMS,
+        // OHNE DAS HIESIGE CHAOS (02.01.2027): Kippt es hier ueber 50, laeuft
+        // dieser Zweig noch genau eine Runde, bevor chaosAufraeumen greift.
+        // Bei 53 halbiert es die Chance, und aus 0,70 wurde 0,35 - die Sperre
+        // war offen, obwohl drei Minuten Diplomacy es heilen. Strenger wird
+        // sie also nur bei einer sauberen Chance ab 0,6. Im Modell nahm das
+        // dem Umzug ab 20 Gemeinden den einzigen Verlust (BN7.1 vom 18.10. bei
+        // Rang 50.000: -4 % nach 6 h, damit -1 %).
+        const raidHier = (() => { try { return Math.min(1, spanneGenau(O, "Raid").min
+          * (feinHier && feinHier.chaos > 50 ? Math.sqrt(1 + feinHier.chaos - 50) : 1)); } catch { return 1; } })();
+        const umzug = !(raidHier < UMZUG_CHANCE_MAX) ? null : umzugWahl(feinHier, fein, UMZUG_MIN_COMMS,
           Math.pow(Math.max(0, cha), 0.045) + cha / 1000, CHAOS_AUS,
           UMZUG_VORSPRUNG, UMZUG_MAX_AKTIONEN, umzugGesperrt, LOW_COMMS_UMZUG_Q);
         const ziel = umzug ? null : feinWahl(feinHier, fein, FEIN_MIN_COMMS);
@@ -3374,7 +3415,7 @@ export async function main(ns) {
 
     // Waehrend einer Aufraeumfahrt (umzugZiel) ruht die Rundreise
     // (23.10.2026): Seit umzugWahl auch Ziele unter RUNDREISE_MIN_COMMS
-    // nimmt, kann das Ziel unter RAID_VORRAT_MIN Gemeinden haben, und ohne
+    // (heute UMZUG_MIN_COMMS) nimmt, kann das Ziel unter RAID_VORRAT_MIN Gemeinden haben, und ohne
     // Stadtwerte (break stadtwahl) zoege die Rundreise mitten im Aufraeumen ab.
     if (RAID_AN && !umzugZiel) {
       try {

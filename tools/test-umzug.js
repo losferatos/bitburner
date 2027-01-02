@@ -42,7 +42,10 @@ if (q) {
   // LOW_COMMS_MAX_ACTIONS aus dem Quelltext (23.10.2026); fehlt sie (alter Stand), ist sie unbenutzt.
   const mMax = quelle.match(/const LOW_COMMS_MAX_ACTIONS = (\d+);/);
   const mHere = quelle.match(/const LOW_COMMS_HERE_MAX = (\d+);/);
-  const f = new Function("const LOW_COMMS_MAX_ACTIONS = " + (mMax ? mMax[1] : "Infinity") + "; const LOW_COMMS_HERE_MAX = "
+  // UMZUG_CLEAN_LEAD (02.01.2027); fehlt sie (alter Stand), ist sie unbenutzt.
+  const mClean = quelle.match(/const UMZUG_CLEAN_LEAD = ([\d.]+);/);
+  const f = new Function("const RUNDREISE_MIN_COMMS = 55; const UMZUG_CLEAN_LEAD = " + (mClean ? mClean[1] : "0")
+    + "; const LOW_COMMS_MAX_ACTIONS = " + (mMax ? mMax[1] : "Infinity") + "; const LOW_COMMS_HERE_MAX = "
     + (mHere ? mHere[1] : "Infinity") + ";\n" + q + "\nreturn umzugWahl;")();
   const st = (stadt, pop, chaos, sicher = true, comms = 100) => ({ stadt, pop, chaos, sicher, comms });
   const dipl = Math.pow(115, 0.045) + 115 / 1000;   // Charisma 115, 13:55
@@ -94,6 +97,45 @@ if (q) {
     nied(st("Ishima", 0.213e9, 46, true, 17), [st("Volhaven", 2.291e9, 400, true, 6)], LEAD) === null);
   pruefe("Ziel mit Untergrenze (lower) zaehlt",
     (nied(st("Ishima", 0.213e9, 46, true, 17), [{ ...st("Volhaven", 2.291e9, 88, false, 6), lower: true }], LEAD) || {}).stadt === "Volhaven");
+
+  // STAEDTE MIT 20 BIS 54 GEMEINDEN (02.01.2027). Sicherung 31.12. 21:30,
+  // BN7.1: Ishima 1,38 Mrd bei Chaos 162 mit 31 Gemeinden, hier Volhaven mit
+  // 0,21 Mrd. Die Grenze kommt aus dem Aufruf im Quelltext, nicht aus dem
+  // Test - gegen den alten Stand ROT (dort 55).
+  const mAufruf = quelle.match(/umzugWahl\(feinHier, fein, (\w+),/);
+  const mKonst = mAufruf && quelle.match(new RegExp("const " + mAufruf[1] + " = (\\d+);"));
+  const MINC = mKonst ? +mKonst[1] : NaN;
+  const d235 = Math.pow(235, 0.045) + 235 / 1000;
+  const silvester = (comms) => f(st("Volhaven", 0.21e9, 42, true, 106), [st("Aevum", 0.27e9, 113, true, 137),
+    st("Chongqing", 0.24e9, 47, true, 92), st("Sector-12", 0.18e9, 147, true, 75),
+    st("New Tokyo", 0.34e9, 215, true, 41), st("Ishima", 1.38e9, 162, true, comms)], MINC, d235, 47, 2, 150, undefined, LEAD);
+  const r31 = silvester(31);
+  pruefe("31.12. 21:30: Umzug nach Ishima mit 31 Gemeinden", r31 && r31.stadt === "Ishima",
+    r31 ? r31.stadt + " q " + r31.q.toFixed(2) + ", " + r31.aktionen + " Laeufe" : "null bei Grenze " + MINC);
+  pruefe("dieselbe Stadt mit 12 Gemeinden: hier traegt Raid noch, kein Umzug", silvester(12) === null);
+  pruefe("Grenze des Umzugs ist nicht die der Rundreise (die bleibt 55)",
+    MINC === 20 && /const RUNDREISE_MIN_COMMS = 55;/.test(quelle), String(MINC));
+
+  // MINDESTVORSPRUNG OHNE HIESIGES CHAOS (02.01.2027, Skeptiker Befund 2):
+  // hier kippt auf 53 (Faktor 2), eine gleich grosse Stadt ist kein Ziel.
+  const kipp = (pop, comms) => f(st("Aevum", 0.3e9, 53.5, true, 100), [st("Chongqing", pop, 177, true, comms)],
+    MINC, d235, 47, 2, 150, undefined, LEAD);
+  pruefe("hier Chaos 53,5, gleich grosse Stadt mit 31 Gemeinden: kein Umzug", kipp(0.31e9, 31) === null);
+  pruefe("doppelt so grosse Stadt (1,62-fach ohne Chaos): Umzug", (kipp(0.6e9, 31) || {}).stadt === "Chongqing");
+  pruefe("ab 55 Gemeinden unveraendert ohne diesen Mindestvorsprung", (kipp(0.31e9, 60) || {}).stadt === "Chongqing");
+
+  // DIE SPERRE SIEHT DAS HIESIGE CHAOS NICHT (02.01.2027). Den Ausdruck aus
+  // dem Quelltext rechnen: Raid 0,70 wird bei Chaos 53 als 0,35 gemeldet.
+  const mR = quelle.match(/const raidHier = (\(\(\) => \{[\s\S]*?\}\)\(\));/);
+  const raidHier = (min, chaos) => new Function("spanneGenau", "O", "feinHier", "return " + mR[1] + ";")(
+    () => { if (min === null) throw new Error("keine Spanne"); return { min }; }, "Operations", { chaos });
+  const mSperre = quelle.match(/const UMZUG_CHANCE_MAX = ([\d.]+);/);
+  pruefe("Sperre bei 0,6", mSperre && +mSperre[1] === 0.6, mSperre ? mSperre[1] : "");
+  pruefe("Raid 0,70 bei Chaos 53 gilt als 0,70 und sperrt", mR && Math.abs(raidHier(0.35, 53) - 0.7) < 1e-9
+    && !(raidHier(0.35, 53) < 0.6), mR ? raidHier(0.35, 53).toFixed(3) : "");
+  pruefe("bei Chaos 49 unveraendert", mR && raidHier(0.4, 49) === 0.4);
+  pruefe("hoechstens 1", mR && raidHier(0.9, 53) === 1);
+  pruefe("ohne Spanne 1, also kein Umzug", mR && raidHier(null, 53) === 1);
 }
 
 pruefe("laufender Umzug sperrt die Rundreise (23.10.)", /if \(RAID_AN && !umzugZiel\) \{/.test(quelle));
@@ -104,7 +146,7 @@ pruefe("laufender Umzug sperrt die Stadtwahl (break stadtwahl)",
 pruefe("Umzug endet bei Chaos unter CHAOS_AUS oder anderer Stadt",
   /if \(hier !== umzugZiel \|\| !\(chaosLage\(\) >= CHAOS_AUS\)\) \{ umzugZiel = null; umzugSchreiben\(\); \}/.test(quelle));
 pruefe("Umzug nur ausserhalb des Aufraeumens und vor der Feinwahl",
-  /\} else if \(!chaosAufraeumen && [\s\S]{0,600}const umzug = !\(raidHier < UMZUG_CHANCE_MAX\) \? null : umzugWahl\(feinHier, fein, RUNDREISE_MIN_COMMS,[\s\S]{0,200}const ziel = umzug \? null : feinWahl/.test(quelle));
+  /\} else if \(!chaosAufraeumen && [\s\S]{0,1200}const umzug = !\(raidHier < UMZUG_CHANCE_MAX\) \? null : umzugWahl\(feinHier, fein, UMZUG_MIN_COMMS,[\s\S]{0,200}const ziel = umzug \? null : feinWahl/.test(quelle));
 pruefe("abgebrochener Umzug sperrt die Stadt 6 h Spielzeit",
   /umzugGesperrt\.set\(umzugZiel, spielMs \+ UMZUG_SPERRE_MS\);/.test(quelle));
 pruefe("Budget in Spielzeit, nicht je Wahl (Skeptiker Befund 1)",

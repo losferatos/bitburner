@@ -837,7 +837,7 @@ export async function main(ns) {
     ["Blade's Intuition", Infinity],
     // Datamancer kam am 28.08. um 09:55 in `DYNAMISCH`, aber nicht hierher -
     // und was nicht im Plan steht, wird nie gekauft. Sein `relNutzen` haengt
-    // an `schaetzNot()` und ist null, solange die Schaetzung scharf ist; er
+    // an `fieldShare` und ist null, solange keine Field Analysis laeuft; er
     // sortiert sich also von selbst nach hinten.
     ["Datamancer", Infinity],
     ["Overclock", 90],
@@ -1148,6 +1148,23 @@ export async function main(ns) {
   let vertragsAnteilZeit = 0;
   const VERTRAGSANTEIL_DT_MAX_MS = 2 * 60000;
   const VERTRAGSANTEIL_TAU_MS = 10 * 60000;
+  // DATAMANCER NACH DER ZEIT, DIE WIRKLICH INS SCHAETZEN GEHT (02.01.2027).
+  //
+  // Datamancer beschleunigt nur die Bevoelkerungsschaetzung (Bladeburner.ts
+  // :806, :815, :875, :1140). Sein Gewicht hing an der breitesten ROHEN Spanne
+  // - und die steht bei popEst weit ueber pop fast immer auf 0 bis 1, obwohl
+  // der Motor seit D2 mit der aufgeloesten Chance entscheidet. Folge, aus den
+  // Sicherungen gezaehlt: 17 bis 30 % aller Faehigkeitspunkte in der zaehen
+  // Phase fast jedes Knotens (BN7.1 am 02.01.: Stufe 46, 2.346 Punkte), bei
+  // 2 von rund 4.000 Fuenf-Minuten-Proben mit Field Analysis.
+  //
+  // Jetzt zaehlt der Zeitanteil von Field Analysis: +5 % Schaetztempo sparen
+  // genau 5 % dieser Zeit. Sitzt der Motor wirklich in Field Analysis fest,
+  // steigt das Gewicht von selbst; sonst ist es null. Zwei Stunden
+  // Zeitkonstante, damit ein paar Minuten nach einem Einbau nicht reichen.
+  // Start bei 0 statt 0,5: Faehigkeiten lassen sich nicht zurueckgeben.
+  let fieldShare = 0;
+  const FIELD_SHARE_TAU_MS = 2 * 3600 * 1000;
   const anteilFortschreiben = (alt, istVertrag, dtMs, tauMs, dtMaxMs) => {
     const x = istVertrag ? 1 : 0;
     const basis = Number.isFinite(alt) ? alt : 0.5;
@@ -1301,10 +1318,10 @@ export async function main(ns) {
       // bei 121 verfuegbaren Punkten. Zum Vergleich: Blade's Intuition steht
       // auf Stufe 65 und kostet die naechste Stufe 140.
       //
-      // Der Nutzen ist SITUATIV, wie bei Overclock und Cyber's Edge: Ist die
-      // Schaetzung scharf, bringt eine bessere Schaetzung nichts. Deshalb
-      // haengt er an `schaetzNot()` - der breitesten Spanne im Feld.
-      return (100 * 5 / (100 + 5 * stufe)) * schaetzNot();
+      // Der Nutzen ist SITUATIV, wie bei Overclock und Cyber's Edge. Bis
+      // 02.01.2027 hing er an der breitesten rohen Spanne, jetzt am Zeitanteil
+      // der Field Analysis - Begruendung bei `fieldShare`.
+      return (100 * 5 / (100 + 5 * stufe)) * fieldShare;
     }
     if (name === "Cyber's Edge") {
       // DAS GEGENSTUECK ZU OVERCLOCK (28.08.2026, 05:40).
@@ -1444,27 +1461,6 @@ export async function main(ns) {
   // Die 0,999 statt 1,0 als Grenze: Die geschaetzte Chance schwankt im
   // letzten Promille mit der Bevoelkerungsschaetzung der Stadt, und ein
   // Nutzen, der an dieser Stelle kippt, waere Rauschen.
-  // Wie schlecht ist die Bevoelkerungsschaetzung? 1 = voellig unbekannt
-  // (Spanne ueber die ganze Breite), 0 = scharf. Massgeblich ist die
-  // BREITESTE Spanne im Feld, denn eine einzige unscharfe Aktion kann den
-  // Motor blockieren - genau das ist am 28.08. um 07:52 passiert.
-  const schaetzNot = () => {
-    try {
-      let breit = 0;
-      for (const n of OPERATIONEN) {
-        const s = spanne(O, n);
-        breit = Math.max(breit, s.max - s.min);
-      }
-      for (const n of VERTRAEGE) {
-        const s = spanne(V, n);
-        breit = Math.max(breit, s.max - s.min);
-      }
-      // Unter SPANNE_ZU_BREIT ist die Schaetzung gut genug - dann ist eine
-      // bessere wertlos, und der Nutzen faellt auf null.
-      return Math.max(0, Math.min(1, (breit - SPANNE_ZU_BREIT) / (1 - SPANNE_ZU_BREIT)));
-    } catch { return 0; }
-  };
-
   // Wieviel Luft hat die Ausdauer? 1 = voll, 0 = am Anschlag. Zwei
   // Faehigkeiten haengen daran, und zwar gegenlaeufig: Overclock verliert
   // seinen Wert, wenn die Luft ausgeht, Cyber's Edge gewinnt ihn dann.
@@ -2397,6 +2393,7 @@ export async function main(ns) {
     "Digital Observer": { SuccessChanceOperation: 4 },
     "Reaper": { EffStr: 2, EffDef: 2, EffDex: 2, EffAgi: 2 },
     "Evasive System": { EffDex: 4, EffAgi: 4 },
+    "Tracer": { SuccessChanceContract: 4 },
   };
     // DIE BLACK-OP-SCHWELLE HAENGT AM RAID-VORRAT (27.08.2026, 22:10).
   //
@@ -2558,10 +2555,9 @@ export async function main(ns) {
     return Math.max(vorrat, einsatzSchwelle(name));
   };
 
-  const blackOpChance = (name) => {
-    const a = BLACKOP_DATEN[name];
-    if (!a) return null;
-    try {
+  // Zaehler aus Action.getSuccessChance (Action.ts:169-196) ohne den
+  // Bevoelkerungsfaktor - gemeinsam fuer Black Ops, Operationen, Vertraege.
+  const competenceOf = (a, team) => {
       const mult = {};
       for (const [skill, wirkungen] of Object.entries(SKILL_WIRKUNG)) {
         const stufe = ns.bladeburner.getSkillLevel(skill);
@@ -2574,8 +2570,6 @@ export async function main(ns) {
       const sp = ns.getPlayer();
       const sk = sp.skills;
       const [aus, ausMax] = ns.bladeburner.getStamina();
-      let team = 0;
-      try { team = ns.bladeburner.getTeamSize(B, name); } catch { /* kein Trupp */ }
       const eff = {
         hacking: sk.hacking,
         strength: sk.strength * m("EffStr"),
@@ -2594,11 +2588,20 @@ export async function main(ns) {
       c *= Math.min(1, aus / (0.5 * ausMax));                   // Ausdauerstrafe
       c *= Math.pow(team + 1, 0.05);                            // Truppbonus
       c *= m("SuccessChanceAll");
-      c *= m("SuccessChanceOperation");   // Black Ops zaehlen als Operation
+      // Black Ops zaehlen als Operation
+      c *= m(a.isContract ? "SuccessChanceContract" : "SuccessChanceOperation");
       if (a.isStealth) c *= m("SuccessChanceStealth");
       if (a.isKill) c *= m("SuccessChanceKill");
       c *= sp.mults.bladeburner_success_chance ?? 1;
-      const wert = Math.min(1, c / a.baseDifficulty);
+      return c;
+  };
+  const blackOpChance = (name) => {
+    const a = BLACKOP_DATEN[name];
+    if (!a) return null;
+    try {
+      let team = 0;
+      try { team = ns.bladeburner.getTeamSize(B, name); } catch { /* kein Trupp */ }
+      const wert = Math.min(1, competenceOf(a, team) / a.baseDifficulty);
       return Number.isFinite(wert) ? wert : null;
     } catch { return null; }
   };
@@ -2915,6 +2918,85 @@ export async function main(ns) {
     // die guten Staedte wurden um bis zu 20 % unterschaetzt.
     return Math.min(1, s.min * Math.pow(r, 0.7));
   };
+  // DIE CHANCE DIREKT RECHNEN, WENN DIE SPANNE NICHTS HERGIBT (02.01.2027).
+  //
+  // Bei r < 1 und einer Spanne von genau 0 bis 1 gibt chanceAusR null zurueck:
+  // die Schaetzchance klemmt bei 1, die Untergrenze bei 0. Der Motor rechnete
+  // dann mit 0. BN7.1 am 02.01., 11:31: pop 174 Mio gegen popEst 824 Mio,
+  // Raid echt 0,45 (3.874 Rang/h vor Zuschlaegen) - unsichtbar, es lief
+  // Assassination mit 1.659. Nach Einbauten kaufte dieselbe Luecke Field
+  // Analysis fuer Aktionen, deren echte Chance weit unter der Schwelle lag.
+  //
+  // r ist in diesem Fall bekannt, also auch die echte Bevoelkerung, und damit
+  // steht die Spielformel vollstaendig da. Aus dem Quellcode ERZEUGT
+  // (data/Contracts.ts, data/Operations.ts), nicht abgetippt; geeicht in
+  // tools/test-chance-luecke.js.
+  const ACTION_DATA = {
+    "Tracking": {
+      baseDifficulty: 125, difficultyFac: 1.02, isContract: true, isKill: false, isStealth: true,
+      weights: { hacking: 0, strength: 0.05, defense: 0.05, dexterity: 0.35, agility: 0.35, charisma: 0.1, intelligence: 0.05 },
+      decays: { hacking: 0, strength: 0.91, defense: 0.91, dexterity: 0.91, agility: 0.91, charisma: 0.9, intelligence: 1 },
+    },
+    "Bounty Hunter": {
+      baseDifficulty: 250, difficultyFac: 1.04, isContract: true, isKill: true, isStealth: false,
+      weights: { hacking: 0, strength: 0.15, defense: 0.15, dexterity: 0.25, agility: 0.25, charisma: 0.1, intelligence: 0.1 },
+      decays: { hacking: 0, strength: 0.91, defense: 0.91, dexterity: 0.91, agility: 0.91, charisma: 0.8, intelligence: 0.9 },
+    },
+    "Retirement": {
+      baseDifficulty: 200, difficultyFac: 1.03, isContract: true, isKill: true, isStealth: false,
+      weights: { hacking: 0, strength: 0.2, defense: 0.2, dexterity: 0.2, agility: 0.2, charisma: 0.1, intelligence: 0.1 },
+      decays: { hacking: 0, strength: 0.91, defense: 0.91, dexterity: 0.91, agility: 0.91, charisma: 0.8, intelligence: 0.9 },
+    },
+    "Investigation": {
+      baseDifficulty: 400, difficultyFac: 1.03, isContract: false, isKill: false, isStealth: true,
+      weights: { hacking: 0.25, strength: 0.05, defense: 0.05, dexterity: 0.2, agility: 0.1, charisma: 0.25, intelligence: 0.1 },
+      decays: { hacking: 0.85, strength: 0.9, defense: 0.9, dexterity: 0.9, agility: 0.9, charisma: 0.7, intelligence: 0.9 },
+    },
+    "Undercover Operation": {
+      baseDifficulty: 500, difficultyFac: 1.04, isContract: false, isKill: false, isStealth: true,
+      weights: { hacking: 0.2, strength: 0.05, defense: 0.05, dexterity: 0.2, agility: 0.2, charisma: 0.2, intelligence: 0.1 },
+      decays: { hacking: 0.8, strength: 0.9, defense: 0.9, dexterity: 0.9, agility: 0.9, charisma: 0.7, intelligence: 0.9 },
+    },
+    "Sting Operation": {
+      baseDifficulty: 650, difficultyFac: 1.04, isContract: false, isKill: false, isStealth: true,
+      weights: { hacking: 0.25, strength: 0.05, defense: 0.05, dexterity: 0.25, agility: 0.1, charisma: 0.2, intelligence: 0.1 },
+      decays: { hacking: 0.8, strength: 0.85, defense: 0.85, dexterity: 0.85, agility: 0.85, charisma: 0.7, intelligence: 0.9 },
+    },
+    "Raid": {
+      baseDifficulty: 800, difficultyFac: 1.045, isContract: false, isKill: true, isStealth: false,
+      weights: { hacking: 0.1, strength: 0.2, defense: 0.2, dexterity: 0.2, agility: 0.2, charisma: 0, intelligence: 0.1 },
+      decays: { hacking: 0.7, strength: 0.8, defense: 0.8, dexterity: 0.8, agility: 0.8, charisma: 0, intelligence: 0.9 },
+    },
+    "Stealth Retirement Operation": {
+      baseDifficulty: 1000, difficultyFac: 1.05, isContract: false, isKill: true, isStealth: true,
+      weights: { hacking: 0.1, strength: 0.1, defense: 0.1, dexterity: 0.3, agility: 0.3, charisma: 0, intelligence: 0.1 },
+      decays: { hacking: 0.7, strength: 0.8, defense: 0.8, dexterity: 0.8, agility: 0.8, charisma: 0, intelligence: 0.9 },
+    },
+    "Assassination": {
+      baseDifficulty: 1500, difficultyFac: 1.06, isContract: false, isKill: true, isStealth: true,
+      weights: { hacking: 0.1, strength: 0.1, defense: 0.1, dexterity: 0.3, agility: 0.3, charisma: 0, intelligence: 0.1 },
+      decays: { hacking: 0.6, strength: 0.8, defense: 0.8, dexterity: 0.8, agility: 0.8, charisma: 0, intelligence: 0.8 },
+    },
+  };
+  const computedChance = (typ, name, r) => {
+    const a = ACTION_DATA[name];
+    if (!a) return null;
+    const city = ns.bladeburner.getCity();
+    const pop = ns.bladeburner.getCityEstimatedPopulation(city) * r;
+    const chaos = ns.bladeburner.getCityChaos(city);
+    let team = 0;
+    if (!a.isContract) { try { team = ns.bladeburner.getTeamSize(typ, name); } catch { /* kein Trupp */ } }
+    const level = ns.bladeburner.getActionCurrentLevel(typ, name);
+    const difficulty = a.baseDifficulty * Math.pow(a.difficultyFac, level - 1)
+      * (chaos > 50 ? Math.sqrt(1 + chaos - 50) : 1);
+    const wert = Math.min(1, competenceOf(a, team) * Math.pow(pop / 1e9, 0.7) / difficulty);
+    return Number.isFinite(wert) ? wert : null;
+  };
+  // Was die Spanne 0 bis 1 bei r < 1 BEWEIST: est >= 1, also real >= r^0,7,
+  // und 2*real - 1 <= 0, also real <= 0,5. Liegt die Rechnung ausserhalb, ist
+  // sie falsch (Spielfassung geaendert) - dann lieber wie bisher unbekannt.
+  const gapPlausible = (wert, r) => Number.isFinite(wert)
+    && wert >= Math.pow(r, 0.7) - 1e-6 && wert <= 0.5 + 1e-6;
   const wahreChance = (typ, name) => {
     if (typ === B) {
       // Black Ops brauchen den Umweg ueber r gar nicht - ihre Chance ist
@@ -2928,7 +3010,10 @@ export async function main(ns) {
       const boReal = blackOpChance(bo.name);
       if (!Number.isFinite(boReal) || boReal <= 0) return null;
       const rr = rAusBlackOp(spanne(B, bo.name), boReal);
-      return chanceAusR(rr.r, rr.sicher, spanne(typ, name));
+      const c = chanceAusR(rr.r, rr.sicher, spanne(typ, name));
+      if (c !== null || !rr.sicher || !(rr.r < 1)) return c;
+      const wert = computedChance(typ, name, rr.r);
+      return gapPlausible(wert, rr.r) ? wert : null;
     } catch { return null; }
   };
   // Wie spanne(), aber mit wahreChance() aufgeloest, wenn moeglich - sonst
@@ -5313,6 +5398,9 @@ export async function main(ns) {
       if (!wahl) wahl = waehle();
       {
         const jetztMs = Date.now();
+        fieldShare = anteilFortschreiben(fieldShare, wahl.typ === G && wahl.name === "Field Analysis",
+          vertragsAnteilZeit ? jetztMs - vertragsAnteilZeit : 0,
+          FIELD_SHARE_TAU_MS, VERTRAGSANTEIL_DT_MAX_MS);
         if (wahl.typ === V || wahl.typ === O || wahl.typ === B) {
           vertragsAnteil = anteilFortschreiben(vertragsAnteil, wahl.typ === V,
             vertragsAnteilZeit ? jetztMs - vertragsAnteilZeit : 0,

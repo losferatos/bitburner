@@ -163,6 +163,7 @@ async function fahre(o = {}) {
   if (o.skills) Object.assign(m.zustand.spieler.skills, o.skills);
   if (o.exp) m.zustand.spieler.exp = { ...(m.zustand.spieler.exp || {}), ...o.exp };
   if (o.hp) m.zustand.spieler.hp = o.hp;
+  if (o.mults) m.zustand.spieler.mults = { ...(m.zustand.spieler.mults || {}), ...o.mults };
 
   const { modul } = await ladeAusBeiden(ROOT, "blade.js");
   const zurueck = m.uhrStellen();
@@ -533,6 +534,68 @@ console.log("-- Skeptiker-Audit 26.09.2026 Fund 3: relNutzen fuer Reaper/Evasive
       && indexVon("Evasive System") < indexVon("Digital Observer"),
     "gekauft: " + (gekauft.slice(0, 6).join(", ") || "(nichts)"),
   );
+}
+
+// ---------------------------------------------------------------------------
+console.log("");
+console.log("-- Datamancer nur, wenn wirklich geschaetzt wird (02.01.2027) --");
+{
+  // Die rohen Spannen standen am 02.01. fuer fast alles auf 0 bis 1, der Motor
+  // entschied laengst mit der aufgeloesten Chance - und kaufte trotzdem
+  // Datamancer bis Stufe 46 (22 % aller Punkte). Alle anderen Faehigkeiten
+  // stehen hier auf 1000 (Preis ueber 3000): gekauft werden kann mit 60
+  // Punkten nur Datamancer, sobald er irgendeinen Wert hat.
+  const voll = { "Hyperdrive": 1000, "Short-Circuit": 1000, "Digital Observer": 1000, "Cloak": 1000,
+    "Reaper": 1000, "Evasive System": 1000, "Cyber's Edge": 1000, "Tracer": 1000, "Blade's Intuition": 1000,
+    "Overclock": 90, "Datamancer": 0 };
+  const je = {};
+  for (const n of ["Contracts/Tracking", "Contracts/Bounty Hunter", "Contracts/Retirement"]) je[n] = { chance: 0.5, spanne: 0.5 };
+  const gekauft = (m) => m.zustand.blade.gekauft.filter((k) => k.name === "Datamancer").length;
+  const ohne = await fahre({ punkte: 60, rang: 5000, fertigkeiten: { ...voll }, runden: 30, schrittMs: 60000, aktionLage: { je } });
+  const feld = (m) => m.zustand.blade.gestartet.filter((g) => g.name === "Field Analysis").length;
+  pruefe("rohe Spanne 0 bis 1, aber keine Field Analysis: kein Datamancer",
+    feld(ohne) === 0 && gekauft(ohne) === 0, "Field Analysis " + feld(ohne) + ", Datamancer " + gekauft(ohne));
+
+  // Gegenrichtung: ohne Black Op ist nichts aufloesbar, der Motor sitzt in
+  // Field Analysis - dann muss Datamancer von selbst Gewicht bekommen.
+  const blind = {};
+  for (const n of ["Contracts/Tracking", "Contracts/Bounty Hunter", "Contracts/Retirement", "Operations/Investigation",
+    "Operations/Undercover Operation", "Operations/Sting Operation", "Operations/Raid",
+    "Operations/Stealth Retirement Operation", "Operations/Assassination"]) blind[n] = { chance: 0.5, spanne: 0.5 };
+  const mit = await fahre({ punkte: 60, rang: 5000, fertigkeiten: { ...voll }, runden: 30, schrittMs: 60000,
+    aktionLage: { je: blind }, blackOps: [] });
+  pruefe("Motor sitzt in Field Analysis: Datamancer wird gekauft",
+    feld(mit) > 0 && gekauft(mit) > 0, "Field Analysis " + feld(mit) + ", Datamancer " + gekauft(mit));
+}
+
+// ---------------------------------------------------------------------------
+console.log("");
+console.log("-- Raid in der Luecke [0, 1]: der echte Stand vom 02.01.2027, 11:31 --");
+{
+  // pop 174 Mio gegen popEst 824 Mio (r = 0,211), Raid Stufe 22 echt rund 0,45,
+  // Assassination Stufe 11 echt 0,64. Raid meldet [0, 1]; der alte Stand rechnete
+  // mit 0 und fuhr Assassination. Spannen wie Action.ts:144-167.
+  const r = 0.211, ops = ["Investigation", "Undercover Operation", "Sting Operation", "Stealth Retirement Operation"];
+  const ausSpanne = (min, max) => ({ chance: (min + max) / 2, spanne: (max - min) / 2 });
+  const je = { "Operations/Raid": { ...ausSpanne(0, 1), stufe: 22, maxStufe: 22, dauer: 93000 },
+    "Operations/Assassination": { ...ausSpanne((2 * 0.64 - 1) * r, 1), stufe: 12, maxStufe: 12, dauer: 127000 } };
+  for (const n of ops) je["Operations/" + n] = { vorrat: 0 };
+  for (const n of ["Tracking", "Bounty Hunter", "Retirement"]) je["Contracts/" + n] = { vorrat: 0 };
+  // Operation Titan rechnet der Motor selbst; die Untergrenze muss r mal diese Zahl sein.
+  const lauf = async (titan) => fahre({ punkte: 0, rang: 31978, ausdauer: [425, 425], runden: 3,
+    skills: { hacking: 215, strength: 578, defense: 636, dexterity: 696, agility: 571, charisma: 156, intelligence: 152 },
+    mults: { bladeburner_success_chance: 1.4490969564398755 }, truppe: 0,
+    fertigkeiten: { "Hyperdrive": 10, "Digital Observer": 28, "Short-Circuit": 21, "Cyber's Edge": 5, "Blade's Intuition": 25,
+      "Tracer": 10, "Evasive System": 21, "Datamancer": 46, "Reaper": 20, "Cloak": 13, "Overclock": 32 },
+    stadtLage: { chaos: 30, pop: 0.824e9 }, blackOps: [{ name: "Operation Titan", rank: 10000 }],
+    aktionLage: { je: { ...je, "Black Operations/Operation Titan": ausSpanne(titan * r, titan) } } });
+  // Erst die vom Motor gerechnete Titan-Chance holen, dann damit die Anzeige des Spiels bauen.
+  const titan = ((lage(await lauf(0.7)) || {}).boChancen || {})["Operation Titan"];
+  const m = await lauf(titan);
+  const gestartet = m.zustand.blade.gestartet.map((g) => g.name);
+  pruefe("der Motor sieht Raid und faehrt ihn statt Assassination",
+    titan > 0.5 && titan < 0.9 && gestartet.length > 0 && gestartet.every((n) => n === "Raid"),
+    "Titan " + titan + ", gestartet: " + (gestartet.join(", ") || "(nichts)"));
 }
 
 // ---------------------------------------------------------------------------

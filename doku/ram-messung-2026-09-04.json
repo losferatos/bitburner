@@ -300,10 +300,10 @@
   "singKosten41": 80,
   "dom": 0,
   "err": null,
-  "bytes": 309731,
-  "lines": 5538,
-  "sha256": "52b35d6b014acd389cddfac48bd410d95cbdc771453c1e270d9c99be09c49e31",
-  "gemessenAm": "2027-01-02T03:50:10.474Z",
+  "bytes": 315997,
+  "lines": 5626,
+  "sha256": "7c501b1dd3224980d601d31d44260dc6a36effed4d85bdc00afbc86b3af1a7a3",
+  "gemessenAm": "2027-01-02T11:24:25.386Z",
   "quelle": "calculateRam ueber die Bruecke 02.01.2027 (SF4.3): 100,35 vor und nach der Aenderung, SF4.1-Wert unveraendert"
  },
  {

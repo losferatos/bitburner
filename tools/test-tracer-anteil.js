@@ -62,6 +62,22 @@ if (q) {
   pruefe("negatives dt veraendert nichts", g(0.4, true, -5000) === 0.4);
 }
 
+// Datamancer wiegt nach dem Zeitanteil der Field Analysis (02.01.2027). Die
+// Zahlen pinnen Zeitkonstante, Deckel und Start: ein paar Minuten nach einem
+// Einbau duerfen nicht reichen, eine Dreiviertelstunde Festsitzen muss es.
+{
+  const tau = (quelle.match(/const FIELD_SHARE_TAU_MS = ([\d* ]+);/) || [])[1];
+  const call = quelle.match(/fieldShare = anteilFortschreiben\(fieldShare, wahl\.typ === G && wahl\.name === "Field Analysis",\s*vertragsAnteilZeit \? jetztMs - vertragsAnteilZeit : 0,\s*FIELD_SHARE_TAU_MS, VERTRAGSANTEIL_DT_MAX_MS\);/);
+  pruefe("fieldShare wird bei jeder Wahl fortgeschrieben, mit Deckel", !!call && /let fieldShare = 0;/.test(quelle));
+  if (q && tau) {
+    const f = new Function(q + "\nreturn anteilFortschreiben;")(), TAU = new Function("return " + tau)();
+    const run = (min, share = 0) => { for (let i = 0; i < min; i++) share = f(share, true, 60000, TAU, 2 * 60000); return share; };
+    pruefe("vier Minuten Field Analysis: Anteil unter 0,05", run(4) < 0.05, run(4).toFixed(3));
+    pruefe("45 min Field Analysis: Anteil ueber 0,25", run(45) > 0.25, run(45).toFixed(3));
+    pruefe("Nacht offline zaehlt hoechstens 2 min", f(0, true, 9 * 3600000, TAU, 2 * 60000) < 0.02);
+  } else pruefe("FIELD_SHARE_TAU_MS lesbar", false);
+}
+
 const rel = extrahiere(quelle, "relNutzen") || "";
 pruefe("relNutzen nimmt vertragsAnteil fuer Tracer",
   /name === "Tracer" && Number\.isFinite\(vertragsAnteil\)\)\s*\?\s*vertragsAnteil/.test(rel));
